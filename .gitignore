@@ -41,3 +41,6 @@ ios/
 
 # Misc
 *.tsbuildinfo
+
+# Temporary probe files
+__probe*
