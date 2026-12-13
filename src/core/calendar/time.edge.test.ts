@@ -7,7 +7,7 @@ import {
   zonedWallTimeToInstant,
   type MarketId,
 } from './markets'
-import { datesOfYear, daysBetween, monthDates, addDays, lockStatus } from '../domain/calendar'
+import { datesOfYear, daysBetween, monthDates, addDays } from '../domain/calendar'
 
 /** Beijing wall-clock instant. */
 const bj = (y: number, m: number, d: number, h: number, min = 0) =>
@@ -151,19 +151,3 @@ describe('resolveTargetSession — holiday and weekend chains', () => {
   })
 })
 
-describe('lockStatus — boundaries', () => {
-  it('is editable exactly at the boundary end', () => {
-    const now = new Date(2026, 2, 11, 5, 0)
-    expect(lockStatus('2026-03-10', now, 5).editable).toBe(true)
-  })
-
-  it('is locked exactly at the grace limit', () => {
-    const now = new Date(2026, 2, 13, 5, 0)
-    expect(lockStatus('2026-03-10', now, 5).locked).toBe(true)
-  })
-
-  it('is backfilled inside the grace window', () => {
-    const now = new Date(2026, 2, 12, 5, 0)
-    expect(lockStatus('2026-03-10', now, 5)).toMatchObject({ editable: true, backfilled: true })
-  })
-})

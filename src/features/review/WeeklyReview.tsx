@@ -10,6 +10,7 @@ import { clampDate, localDateString, netWorthDateWindow, shiftYear } from '../..
 import { DateField } from '../../components/DateField'
 import { GridEditor, type GridColumn } from './GridEditor'
 import { NetWorthLog } from '../ledger/NetWorthLog'
+import { CashFlowPanel } from '../ledger/CashFlowPanel'
 
 /** The weekly review: fill gaps, import a benchmark, record holdings. */
 export function WeeklyReview({ now }: { now: Date }) {
@@ -32,6 +33,8 @@ export function WeeklyReview({ now }: { now: Date }) {
         <BenchmarkPicker benchmarks={benchmarks} />
         <BenchmarkGrid benchmarks={benchmarks} now={now} onNotice={setNotice} />
       </section>
+
+      <CashFlowPanel now={now} />
 
       <HoldingsEditor accounts={accounts} weekStart={weekStart} onNotice={setNotice} />
 

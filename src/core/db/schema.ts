@@ -16,8 +16,6 @@ export interface ProfileRow {
   weekStartsOn: 0 | 1
   /** Hours after a market close beyond which a record counts as backfilled. */
   backfillGraceHours: number
-  /** Hours after a market close beyond which the record is frozen. */
-  freezeAfterHours: number
 }
 
 export interface AccountRow {

@@ -13,14 +13,12 @@ import {
 import { db } from '../../core/db/db'
 import type { MarketId } from '../../core/calendar/markets'
 import { MIN_SAMPLE_N, aggregateAttribution, type Horizon } from '../../core/domain/attribution'
+import { carryForward, coverageRatio, periodReturns, type Granularity } from '../../core/domain/series'
 import {
-  alignedCumulative,
-  carryForward,
-  coverageRatio,
-  cumulativeSeries,
-  periodReturns,
-  type Granularity,
-} from '../../core/domain/series'
+  benchmarkTwrAligned,
+  splitPrincipalAndGains,
+  twrSeries,
+} from '../../core/domain/principal'
 import type { DayColor } from '../../core/domain/types'
 import { analyticsRange, buildMarketAnalytics, tradingDays } from './buildAnalytics'
 
@@ -40,6 +38,8 @@ export function AnalyticsPage({ now }: { now: Date }) {
   const marketDays = useLiveQuery(() => db.marketDays.toArray(), [])
   const benchmarks = useLiveQuery(() => db.benchmarks.toArray(), [])
   const benchmarkValues = useLiveQuery(() => db.benchmarkValues.toArray(), [])
+  const cashFlows = useLiveQuery(() => db.cashFlows.toArray(), [])
+  const accounts = useLiveQuery(() => db.accounts.toArray(), [])
 
   const primary = benchmarks?.find((b) => b.primaryFor === market)
   const accountId = market === 'CN' ? 'cn' : 'us'
@@ -109,13 +109,22 @@ export function AnalyticsPage({ now }: { now: Date }) {
       ).map((p) => p.value)
     : []
 
-  const accountCumulative = cumulativeSeries(analytics.dates, accountCarried)
-  const benchmarkCumulative = analytics.hasBenchmark
-    ? cumulativeSeries(analytics.dates, benchmarkCarried)
-    : []
-  const aligned = analytics.hasBenchmark
-    ? alignedCumulative(analytics.dates, accountCarried, benchmarkCarried)
-    : []
+  // Cash flows for this account only; transfers out are withdrawals for it.
+  const accountFlows = (cashFlows ?? [])
+    .filter((f) => f.accountId === accountId)
+    .map((f) => ({ date: f.date, amount: f.amount }))
+  const initialCapital = (accounts ?? []).find((a) => a.id === accountId)?.initialCapital ?? 0
+
+  // The curve is time-weighted so a deposit does not read as profit.
+  const twr = twrSeries(analytics.dates, accountCarried, accountFlows)
+  const aligned = benchmarkTwrAligned(twr, benchmarkCarried, analytics.dates)
+  const principalSplit = splitPrincipalAndGains(
+    analytics.dates,
+    accountCarried,
+    accountFlows,
+    initialCapital,
+  )
+  const latestSplit = principalSplit[principalSplit.length - 1]
   const periods = periodReturns(analytics.dates, analytics.account, granularity)
   const attribution = aggregateAttribution({
     tradingDates: analytics.dates,
@@ -178,7 +187,7 @@ export function AnalyticsPage({ now }: { now: Date }) {
 
         <div className="h-56 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={accountCumulative} margin={{ top: 4, right: 8, bottom: 4, left: -20 }}>
+            <LineChart data={aligned} margin={{ top: 4, right: 8, bottom: 4, left: -20 }}>
               <CartesianGrid stroke="#1e293b" strokeDasharray="3 3" />
               <XAxis dataKey="date" tick={{ fontSize: 10, fill: '#64748b' }} minTickGap={24} />
               <YAxis
@@ -189,29 +198,42 @@ export function AnalyticsPage({ now }: { now: Date }) {
                 contentStyle={{ background: '#0f172a', border: '1px solid #1e293b', fontSize: 12 }}
                 formatter={(v: number) => `${(v * 100).toFixed(2)}%`}
               />
-              <Line type="monotone" dataKey="ret" stroke="#34d399" dot={false} strokeWidth={2} name={t('analytics.account')} />
+              <Line
+                type="monotone"
+                dataKey="twr"
+                stroke="#34d399"
+                dot={false}
+                strokeWidth={2}
+                name={t('analytics.twr')}
+              />
+              {analytics.hasBenchmark && (
+                <Line
+                  type="monotone"
+                  dataKey="benchmark"
+                  stroke="#60a5fa"
+                  dot={false}
+                  strokeWidth={2}
+                  name={t('analytics.benchmark')}
+                />
+              )}
             </LineChart>
           </ResponsiveContainer>
         </div>
 
-        {benchmarkCumulative.length > 0 && (
-          <div className="h-56 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={aligned} margin={{ top: 4, right: 8, bottom: 4, left: -20 }}>
-                <CartesianGrid stroke="#1e293b" strokeDasharray="3 3" />
-                <XAxis dataKey="date" tick={{ fontSize: 10, fill: '#64748b' }} minTickGap={24} />
-                <YAxis
-                  tick={{ fontSize: 10, fill: '#64748b' }}
-                  tickFormatter={(v: number) => `${(v * 100).toFixed(0)}%`}
-                />
-                <Tooltip
-                  contentStyle={{ background: '#0f172a', border: '1px solid #1e293b', fontSize: 12 }}
-                  formatter={(v: number) => `${(v * 100).toFixed(2)}%`}
-                />
-                <Line type="monotone" dataKey="account" stroke="#34d399" dot={false} strokeWidth={2} name={t('analytics.account')} />
-                <Line type="monotone" dataKey="benchmark" stroke="#60a5fa" dot={false} strokeWidth={2} name={t('analytics.benchmark')} />
-              </LineChart>
-            </ResponsiveContainer>
+        {latestSplit && (
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+            <span className="text-slate-500">
+              {t('analytics.principalSplit')}：
+            </span>
+            <span className="text-slate-300">
+              {t('analytics.principal')}{' '}
+              {(latestSplit.principal / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+            </span>
+            <span className={latestSplit.gains >= 0 ? 'text-emerald-400' : 'text-red-400'}>
+              {t('analytics.gains')}{' '}
+              {latestSplit.gains >= 0 ? '+' : ''}
+              {(latestSplit.gains / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+            </span>
           </div>
         )}
 

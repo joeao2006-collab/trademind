@@ -7,35 +7,11 @@ import {
   daysInMonth,
   firstWeekdayOfMonth,
   isTradingDay,
-  lockStatus,
   marketsOpenOn,
   monthDates,
-  resolveTradingDate,
   toDateString,
   type CalendarConfig,
 } from './calendar'
-
-describe('resolveTradingDate', () => {
-  it('keeps the calendar day when after the boundary', () => {
-    const now = new Date(2026, 2, 10, 15, 0)
-    expect(resolveTradingDate(now, 5)).toBe('2026-03-10')
-  })
-
-  it('rolls back before the boundary', () => {
-    const now = new Date(2026, 2, 10, 3, 0)
-    expect(resolveTradingDate(now, 5)).toBe('2026-03-09')
-  })
-
-  it('treats exactly the boundary hour as the new day', () => {
-    const now = new Date(2026, 2, 10, 5, 0)
-    expect(resolveTradingDate(now, 5)).toBe('2026-03-10')
-  })
-
-  it('rolls back across a month boundary', () => {
-    const now = new Date(2026, 2, 1, 2, 0)
-    expect(resolveTradingDate(now, 5)).toBe('2026-02-28')
-  })
-})
 
 describe('toDateString', () => {
   it('zero-pads month and day', () => {
@@ -140,34 +116,3 @@ describe('month helpers', () => {
   })
 })
 
-describe('lockStatus', () => {
-  const boundaryHour = 5
-
-  it('is editable on the same day', () => {
-    const now = new Date(2026, 2, 10, 20, 0)
-    expect(lockStatus('2026-03-10', now, boundaryHour)).toEqual({
-      editable: true,
-      backfilled: false,
-      locked: false,
-    })
-  })
-
-  it('is backfillable within the grace window', () => {
-    // Day 3/10's boundary ends 3/11 05:00; 3/12 04:00 is inside 48h.
-    const now = new Date(2026, 2, 12, 4, 0)
-    expect(lockStatus('2026-03-10', now, boundaryHour)).toEqual({
-      editable: true,
-      backfilled: true,
-      locked: false,
-    })
-  })
-
-  it('locks after the grace window', () => {
-    const now = new Date(2026, 2, 14, 6, 0)
-    expect(lockStatus('2026-03-10', now, boundaryHour)).toEqual({
-      editable: false,
-      backfilled: false,
-      locked: true,
-    })
-  })
-})

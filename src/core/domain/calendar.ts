@@ -1,23 +1,7 @@
 /**
- * Calendar helpers: day boundary resolution and trading-day checks.
+ * Calendar helpers: trading-day checks and date arithmetic.
  * Pure functions; the market holiday data is injected so this stays testable.
  */
-
-/**
- * Resolve which calendar date "now" belongs to, given a day boundary hour.
- *
- * With boundary = 5, a timestamp at 03:00 on Jan 2 belongs to Jan 1 — the
- * trading day that was still open when the US market closed. This lets a
- * US-close-aligned user record a day after midnight without the color landing
- * on the wrong cell.
- */
-export function resolveTradingDate(now: Date, boundaryHour: number): string {
-  const shifted = new Date(now.getTime())
-  if (now.getHours() < boundaryHour) {
-    shifted.setDate(shifted.getDate() - 1)
-  }
-  return toDateString(shifted)
-}
 
 export function toDateString(d: Date): string {
   const y = d.getFullYear()
@@ -94,33 +78,4 @@ export function firstWeekdayOfMonth(year: number, month: number): number {
 /** Day-of-month number for a `YYYY-MM-DD` date. */
 export function dayOfMonth(date: string): number {
   return Number(date.slice(8, 10))
-}
-
-export interface LockStatus {
-  editable: boolean
-  backfilled: boolean
-  locked: boolean
-}
-
-/**
- * Whether a day's color can still be edited.
- *
- * - within the day (relative to its boundary): fully editable
- * - within 48h after the boundary: editable but flagged `backfilled`
- * - beyond 48h: locked
- */
-export function lockStatus(
-  date: string,
-  now: Date,
-  boundaryHour: number,
-  graceHours = 48,
-): LockStatus {
-  const boundaryEnd = new Date(`${date}T00:00:00`)
-  boundaryEnd.setDate(boundaryEnd.getDate() + 1)
-  boundaryEnd.setHours(boundaryHour, 0, 0, 0)
-
-  const ms = now.getTime() - boundaryEnd.getTime()
-  if (ms < 0) return { editable: true, backfilled: false, locked: false }
-  if (ms < graceHours * 3_600_000) return { editable: true, backfilled: true, locked: false }
-  return { editable: false, backfilled: false, locked: true }
 }

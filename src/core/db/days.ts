@@ -173,35 +173,6 @@ export async function getEventsForDate(market: Market, date: string): Promise<Ev
   return db.events.where('[market+date]').equals([market, date]).toArray()
 }
 
-/** Only a reflection line may be added once a day is frozen. */
-export async function setReflection(market: Market, date: string, reflection: string): Promise<void> {
-  const existing = await db.marketDays.get([market, date])
-  if (existing) {
-    await db.marketDays.update([market, date], { reflection, updatedAt: nowIso() })
-  } else {
-    await db.marketDays.put({
-      market,
-      date,
-      answered: false,
-      state: null,
-      autoColor: null,
-      finalColor: null,
-      overridden: false,
-      overrideReason: null,
-      directColor: null,
-      unexplained: false,
-      firstSubmittedAt: null,
-      revisionCount: 0,
-      backfilled: false,
-      frozenAt: nowIso(),
-      note: null,
-      reflection,
-      submitDurationMs: null,
-      updatedAt: nowIso(),
-    })
-  }
-}
-
 /** Net worth may be backfilled this far back; it is a real amount, not a judgement. */
 export const NET_WORTH_BACKFILL_DAYS = 365
 
@@ -246,10 +217,6 @@ export async function saveNetWorth(
   }))
   await db.netWorthEntries.bulkPut(rows)
   return { ok: true, written: rows.length }
-}
-
-export async function getMarketDay(market: Market, date: string): Promise<MarketDayRow | undefined> {
-  return db.marketDays.get([market, date])
 }
 
 export async function getRevisions(market: Market, date: string): Promise<RevisionRow[]> {

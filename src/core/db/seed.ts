@@ -12,7 +12,6 @@ export const DEFAULT_PROFILE: ProfileRow = {
   locale: 'zh-Hant',
   weekStartsOn: 1,
   backfillGraceHours: 24,
-  freezeAfterHours: 72,
 }
 
 export const DEFAULT_ACCOUNTS: AccountRow[] = [
