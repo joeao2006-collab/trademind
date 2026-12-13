@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../core/db/db'
@@ -6,6 +6,7 @@ import { saveNetWorth } from '../../core/db/days'
 import { getBenchmarkValues, setPrimaryBenchmark } from '../../core/db/benchmarks'
 import { getLatestHoldings, saveHoldingsSnapshot, weekStartOf } from '../../core/db/holdings'
 import type { MarketId } from '../../core/calendar/markets'
+import { clampDate, localDateString, netWorthDateWindow } from '../../core/domain/dates'
 import { GridEditor, type GridColumn } from './GridEditor'
 import { NetWorthLog } from '../ledger/NetWorthLog'
 
@@ -16,23 +17,13 @@ export function WeeklyReview({ now }: { now: Date }) {
   const benchmarks = useLiveQuery(() => db.benchmarks.toArray(), [])
   const [notice, setNotice] = useState<string | null>(null)
 
-  const weekStart = weekStartOf(now.toISOString().slice(0, 10))
-
-  const recentDates = useMemo(() => {
-    const out: string[] = []
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(now.getTime())
-      d.setDate(d.getDate() - i)
-      out.push(d.toISOString().slice(0, 10))
-    }
-    return out
-  }, [now])
+  const weekStart = weekStartOf(localDateString(now))
 
   if (!accounts || !benchmarks) return <p className="text-sm text-slate-500">…</p>
 
   return (
     <div className="space-y-8">
-      <NetWorthBackfill accounts={accounts} dates={recentDates} onNotice={setNotice} />
+      <NetWorthBackfill accounts={accounts} now={now} onNotice={setNotice} />
 
       <section className="space-y-3 rounded-lg bg-slate-900 p-4">
         <h3 className="text-sm font-medium text-slate-200">{t('review.benchmark')}</h3>
@@ -55,24 +46,18 @@ export function WeeklyReview({ now }: { now: Date }) {
 
 function NetWorthBackfill({
   accounts,
-  dates,
+  now,
   onNotice,
 }: {
   accounts: { id: string; name: string; currency: string }[]
-  dates: string[]
+  now: Date
   onNotice: (s: string) => void
 }) {
   const { t } = useTranslation()
-  const [date, setDate] = useState(dates[0])
+  const window = netWorthDateWindow(now)
+  const [date, setDate] = useState(window.max)
   const [values, setValues] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
-
-  const today = dates[0]
-  const oneYearAgo = (() => {
-    const d = new Date(`${today}T12:00:00Z`)
-    d.setUTCFullYear(d.getUTCFullYear() - 1)
-    return d.toISOString().slice(0, 10)
-  })()
 
   return (
     <section className="space-y-3 rounded-lg bg-slate-900 p-4">
@@ -83,18 +68,25 @@ function NetWorthBackfill({
         <span className="text-xs text-slate-500">{t('review.date')}</span>
         <input
           type="date"
+          aria-label={t('review.date')}
           value={date}
-          min={oneYearAgo}
-          max={today}
+          min={window.min}
+          max={window.max}
           onChange={(e) => {
-            setDate(e.target.value)
+            // An empty value can happen when the native picker is cleared;
+            // keep the last valid date rather than rendering a blank input.
+            const next = e.target.value
+            setDate(next ? clampDate(next, window) : window.max)
             setError(null)
           }}
           className="mt-1 w-full rounded-lg bg-slate-950 px-3 py-2 text-sm"
         />
+        <span className="mt-1 block text-[11px] text-slate-600">
+          {window.min} — {window.max}
+        </span>
       </label>
 
-      {date !== today && <p className="text-[11px] text-sky-400">{t('review.willBeBackfilled')}</p>}
+      {date !== window.max && <p className="text-[11px] text-sky-400">{t('review.willBeBackfilled')}</p>}
 
       {accounts.map((acc) => (
         <label key={acc.id} className="block">
