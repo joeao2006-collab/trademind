@@ -101,8 +101,16 @@ describe('Heatmap', () => {
   it('calls onSelectDay when a cell is clicked', async () => {
     let picked: string | null = null
     render(<Heatmap year={2026} now={NOW} onSelectDay={(d) => { picked = d }} />)
-    await waitFor(() => expect(screen.getByLabelText('2026-03-10 未記錄')).toBeTruthy())
-    fireEvent.click(screen.getByLabelText('2026-03-10 未記錄'))
-    expect(picked).toBe('2026-03-10')
+    // 2026-03-09 is a closed, unrecorded trading day at NOW (03-10 12:00).
+    await waitFor(() => expect(screen.getByLabelText('2026-03-09 未記錄')).toBeTruthy())
+    fireEvent.click(screen.getByLabelText('2026-03-09 未記錄'))
+    expect(picked).toBe('2026-03-09')
+  })
+
+  it('marks today as pending when its session has not closed', async () => {
+    const { container } = render(<Heatmap year={2026} now={NOW} onSelectDay={() => {}} />)
+    await waitFor(() => {
+      expect(container.querySelector('[data-day-cell="2026-03-10"]')?.getAttribute('data-state')).toBe('pending')
+    })
   })
 })

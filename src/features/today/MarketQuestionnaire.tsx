@@ -222,6 +222,18 @@ function ConstraintsStep({
   const { t } = useTranslation()
   const anyViolated = constraints.some((r) => answers.constraintViolations[r.id] === true)
 
+  // No rule applies to this state (e.g. flat day with only holding-scoped
+  // rules): asking "any violation?" would be a question with no possible
+  // answer. Skip straight through instead of showing an empty prompt.
+  if (constraints.length === 0 && !anyViolated) {
+    return (
+      <div className="space-y-3">
+        <p className="text-sm text-slate-400">{t('questionnaire.noConstraints')}</p>
+        <Nav onBack={onBack} onNext={onNext} />
+      </div>
+    )
+  }
+
   // Friction fix: one tap when there is nothing to report.
   if (!expanded && !anyViolated) {
     return (
@@ -242,15 +254,6 @@ function ConstraintsStep({
           {t('questionnaire.constraintsSome')}
         </button>
         <BackButton onClick={onBack} />
-      </div>
-    )
-  }
-
-  if (constraints.length === 0) {
-    return (
-      <div className="space-y-3">
-        <p className="text-sm text-slate-400">{t('questionnaire.noConstraints')}</p>
-        <Nav onBack={onBack} onNext={onNext} />
       </div>
     )
   }

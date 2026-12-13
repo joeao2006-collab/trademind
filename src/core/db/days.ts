@@ -5,6 +5,15 @@ import { isUnexplained } from '../domain/color'
 
 const nowIso = () => new Date().toISOString()
 
+/** A unique event id, independent of position in the array. */
+function newEventId(market: Market, date: string): string {
+  const uuid =
+    typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.floor(Math.random() * 1e9)}`
+  return `${market}:${date}:${uuid}`
+}
+
 export interface EventInput {
   id?: string
   kind: 'yellow' | 'red'
@@ -98,10 +107,13 @@ export async function saveMarketDay(input: SaveMarketDayInput): Promise<void> {
 
     await db.marketDays.put(next)
 
+    // Scoped to this market's day: saving CN must never touch US events.
     await db.events.where('[market+date]').equals([input.market, input.date]).delete()
     if (input.events.length > 0) {
-      const rows: EventRow[] = input.events.map((e, i) => ({
-        id: e.id ?? `${input.market}-${input.date}-${i}-${e.kind}`,
+      const rows: EventRow[] = input.events.map((e) => ({
+        // A stable unique id, never derived from array position, so reordering
+        // events cannot silently overwrite a different row.
+        id: e.id ?? newEventId(input.market, input.date),
         market: input.market,
         date: input.date,
         kind: e.kind,

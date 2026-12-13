@@ -7,7 +7,13 @@ import { isTradingDay, marketsOpenOn, datesOfYear } from '../../core/domain/cale
 import { deriveStreaks } from '../../core/domain/streaks'
 import type { DayColor, Market } from '../../core/domain/types'
 import type { MarketDayRow } from '../../core/db/schema'
-import type { MarketId } from '../../core/calendar/markets'
+import {
+  MARKETS,
+  minutesOfDay,
+  partsToDateString,
+  zonedParts,
+  type MarketId,
+} from '../../core/calendar/markets'
 
 export type CalendarView = MarketId | 'overview'
 
@@ -20,13 +26,28 @@ export interface MarketCalendarData {
  * Live per-market calendar. `overview` is worst-wins across markets and is
  * display-only; it never feeds analytics.
  */
-export function useCalendar(view: CalendarView, year: number): MarketCalendarData | undefined {
+export function useCalendar(view: CalendarView, year: number, now: Date): MarketCalendarData | undefined {
   const profile = useLiveQuery(() => db.profile.get('default'), [])
   const marketDays = useLiveQuery(() => db.marketDays.toArray(), [])
   const events = useLiveQuery(() => db.events.toArray(), [])
 
   return useMemo(() => {
     if (!profile || !marketDays || !events) return undefined
+
+    const today = zonedParts(now, 'Asia/Shanghai')
+    const todayStr = partsToDateString(today)
+
+    /** Has this market's session for `date` closed at `now`? */
+    const sessionClosed = (market: MarketId, date: string): boolean => {
+      if (date > todayStr) return false
+      if (date < todayStr) return true
+      // Same calendar day in Beijing: compare against the market's own close.
+      const def = MARKETS[market]
+      const p = zonedParts(now, def.zone)
+      if (partsToDateString(p) > date) return true
+      if (partsToDateString(p) < date) return false
+      return minutesOfDay(p) >= def.session.closeMinute
+    }
 
     const daysByKey = new Map<string, MarketDayRow>(
       marketDays.map((d) => [`${d.market}:${d.date}`, d]),
@@ -56,13 +77,15 @@ export function useCalendar(view: CalendarView, year: number): MarketCalendarDat
           isTradingDay: trading,
           markets: open,
           inceptionDate: profile.inceptionDate,
+          pending: trading && !sessionClosed(market, date),
           record,
           events: dayEvents,
           lock: { editable: true, backfilled: false, locked: false },
         })
         merged = merged ? worstWins(merged, cell) : cell
 
-        if (view !== 'overview' && trading) {
+        // Pending days are neutral: they never extend or break a streak.
+        if (view !== 'overview' && trading && cell.state !== 'pending') {
           streakInput.push({ date, state: cell.state, backfilled: cell.backfilled })
         }
       }
@@ -74,14 +97,15 @@ export function useCalendar(view: CalendarView, year: number): MarketCalendarDat
       cells,
       streak: deriveStreaks(streakInput),
     }
-  }, [profile, marketDays, events, view, year])
+  }, [profile, marketDays, events, view, year, now])
 }
 
 const RANK: Record<DayCell['state'], number> = {
-  red: 6,
-  yellow: 5,
-  green: 4,
-  missing: 3,
+  red: 7,
+  yellow: 6,
+  green: 5,
+  missing: 4,
+  pending: 3,
   nonTrading: 2,
   preTracking: 1,
 }

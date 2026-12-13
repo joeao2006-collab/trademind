@@ -159,3 +159,49 @@ describe('export / import', () => {
     expect('marketDays' in doc.data).toBe(true)
   })
 })
+
+describe('per-market isolation', () => {
+  // saveMarketDay writes through the singleton, so point the assertions there.
+  beforeEach(async () => {
+    const { db: singleton } = await import('./db')
+    await singleton.delete()
+    await singleton.open()
+  })
+
+  it('saving one market never deletes the other market events', async () => {
+    const { saveMarketDay } = await import('./days')
+    const { db: singleton } = await import('./db')
+    await saveMarketDay({
+      market: 'CN', date: '2026-03-10', answered: true, state: 'flat',
+      autoColor: 'red', finalColor: 'red', backfilled: false, frozen: false,
+      events: [{ kind: 'red', reasonCode: 'constraint-violated' }],
+    })
+    await saveMarketDay({
+      market: 'US', date: '2026-03-10', answered: true, state: 'holding',
+      autoColor: 'yellow', finalColor: 'yellow', backfilled: false, frozen: false,
+      events: [{ kind: 'yellow', reasonCode: 'urge-held' }],
+    })
+    const cn = await singleton.events.where('[market+date]').equals(['CN', '2026-03-10']).toArray()
+    const us = await singleton.events.where('[market+date]').equals(['US', '2026-03-10']).toArray()
+    expect(cn).toHaveLength(1)
+    expect(us).toHaveLength(1)
+  })
+
+  it('gives every event a unique id, even at the same index', async () => {
+    const { saveMarketDay } = await import('./days')
+    const { db: singleton } = await import('./db')
+    await saveMarketDay({
+      market: 'CN', date: '2026-03-11', answered: true, state: 'flat',
+      autoColor: 'red', finalColor: 'red', backfilled: false, frozen: false,
+      events: [{ kind: 'red', reasonCode: 'constraint-violated' }],
+    })
+    await saveMarketDay({
+      market: 'US', date: '2026-03-11', answered: true, state: 'flat',
+      autoColor: 'red', finalColor: 'red', backfilled: false, frozen: false,
+      events: [{ kind: 'red', reasonCode: 'constraint-violated' }],
+    })
+    const all = await singleton.events.where('date').equals('2026-03-11').toArray()
+    expect(all).toHaveLength(2)
+    expect(new Set(all.map((e) => e.id)).size).toBe(2)
+  })
+})

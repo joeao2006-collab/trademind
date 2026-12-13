@@ -51,7 +51,7 @@ export function deriveStreaks(days: DayForStreak[], opts: StreakOptions = {}): S
 
   for (const day of trading) {
     if (day.paused) continue
-    if (day.state === 'nonTrading' || day.state === 'preTracking') continue
+    if (day.state === 'nonTrading' || day.state === 'preTracking' || day.state === 'pending') continue
     elapsed++
     const isRecorded =
       day.state === 'green' || day.state === 'yellow' || day.state === 'red'
@@ -61,7 +61,7 @@ export function deriveStreaks(days: DayForStreak[], opts: StreakOptions = {}): S
   for (let i = trading.length - 1; i >= 0 && !(recordedDone && allGreenDone); i--) {
     const day = trading[i]
     if (day.paused) continue
-    if (day.state === 'nonTrading' || day.state === 'preTracking') continue
+    if (day.state === 'nonTrading' || day.state === 'preTracking' || day.state === 'pending') continue
 
     const isRecorded =
       day.state === 'green' || day.state === 'yellow' || day.state === 'red'

@@ -11,7 +11,8 @@ export type DayColor = 'green' | 'yellow' | 'red'
 
 export type DayState =
   | DayColor
-  | 'missing' // trading day, no record: a real miss
+  | 'missing' // trading day, session closed, no record: a real miss
+  | 'pending' // session has not closed yet (or a future date): neutral
   | 'nonTrading' // no tracked market open: neutral
   | 'preTracking' // before inceptionDate: neutral, excluded
 

@@ -11,6 +11,7 @@ const STATE_CLASS: Record<DayState, string> = {
   red: 'bg-day-red',
   nonTrading: 'bg-day-nonTrading',
   missing: 'bg-day-missing',
+  pending: 'bg-day-nonTrading/40',
   preTracking: 'bg-day-preTracking',
 }
 
@@ -20,6 +21,7 @@ const STATE_LABEL_KEY: Record<DayState, string> = {
   red: 'day.red',
   nonTrading: 'day.nonTrading',
   missing: 'day.missing',
+  pending: 'day.pending',
   preTracking: 'day.preTracking',
 }
 
@@ -53,7 +55,7 @@ export function Heatmap({
   const [view, setView] = useState<CalendarView>('CN')
   const [mode, setMode] = useState<ViewMode>('year')
   const [month, setMonth] = useState(() => now.getMonth() + 1)
-  const data = useCalendar(view, year)
+  const data = useCalendar(view, year, now)
 
   return (
     <section aria-label={t('nav.calendar')}>
@@ -248,7 +250,7 @@ function MonthGrid({
 
 function Legend() {
   const { t } = useTranslation()
-  const states: DayState[] = ['green', 'yellow', 'red', 'nonTrading', 'missing', 'preTracking']
+  const states: DayState[] = ['green', 'yellow', 'red', 'nonTrading', 'missing', 'pending', 'preTracking']
   return (
     <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-400">
       {states.map((state) => (

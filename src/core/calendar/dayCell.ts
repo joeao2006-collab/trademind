@@ -20,6 +20,11 @@ export interface DayCellInput {
   isTradingDay: boolean
   markets: ('CN' | 'US')[]
   inceptionDate: string
+  /**
+   * True when this market's session has not closed yet (or is a future date).
+   * A pending day is neutral: it is not "missing" and never breaks a streak.
+   */
+  pending?: boolean
   record?: {
     answered?: boolean
     autoColor?: DayColor | null
@@ -59,7 +64,11 @@ export function buildDayCell(input: DayCellInput): DayCell {
       ? record.finalColor
       : stateToColor(derived)
 
-  const state: DayState = color ?? derived
+  // A recorded day keeps its color even if the session has not technically
+  // closed (e.g. the user recorded during the session); otherwise a day whose
+  // session is still open or in the future is pending, not missing.
+  const state: DayState =
+    color ?? (derived === 'missing' && input.pending ? 'pending' : derived)
 
   return {
     date: input.date,
