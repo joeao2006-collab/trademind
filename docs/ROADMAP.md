@@ -38,22 +38,22 @@ Milestones are gates, not dates. Each milestone ends with a usable artifact and 
 
 **Exit met:** persistence round-trips, 147 tests green. **Design revised after review** — see M2.5.
 
-## M2.5 — Per-market redesign + honesty fixes (next)
-The per-market model in PRD v0.2 / DATA_MODEL v0.2. This is a **rework**, not an additive feature.
+## M2.5 — Per-market redesign + honesty fixes — ✅ done 2026-12-13
+- [x] Schema v2: `marketDays` `[market+date]`, `revisions`, `events.reasonCode`, dropped `marketCalendar`/`days.status`, dropped merged-total net worth
+- [x] `resolveTargetSession(market, now)` (most recently closed session; no boundary hour)
+- [x] `backfilled` measured from market close (24h), not from a day boundary
+- [x] Per-market heatmaps + `[A 股] [美股] [總覽]` switcher (overview display-only)
+- [x] Questionnaire asks **flat/holding** every day; continuous constraints filtered by `when`
+- [x] **Passive violations → red** (holding + violation with zero trades)
+- [x] Append-only revisions; first submission is the analysis record
+- [x] Streaks: primary = consecutive recorded (red does not break); secondary = all-green; coverage ratio
+- [x] `navigator.storage.persist()` at startup
+- [x] Migrate v1 → v2 data (ambiguous rows flagged, excluded from attribution)
+- [ ] Export reminder UI + import pre-snapshot (helpers exist; UI pending)
+- [ ] Pause (travel/illness) UI
 
-- [ ] Schema v2: `marketDays` `[market+date]`, `revisions`, `events.reasonCode`, drop `marketCalendar`/`days.status`, drop merged-total net worth
-- [ ] `resolveTargetSession(market, now)` (most recently closed session; no boundary hour)
-- [ ] `isBackfilled` measured from market close (24h), not from a day boundary
-- [ ] Per-market heatmaps + `[A 股] [美股] [總覽]` switcher (overview display-only)
-- [ ] Questionnaire asks **flat/holding** every day; continuous constraints filtered by `when`
-- [ ] **Passive violations → red** (holding + violation with zero trades)
-- [ ] Append-only revisions; first submission is the analysis record
-- [ ] Streaks: primary = consecutive recorded (red does not break); secondary = all-green; pause
-- [ ] `navigator.storage.persist()` + export reminder + last-exported timestamp
-- [ ] Import: snapshot current DB, summary, refuse downgrade
-- [ ] Migrate v1 → v2 data
-
-**Exit:** 7 consecutive recorded market-days in both markets; revisions and passive violations covered by tests; v1 data migrates cleanly.
+**Exit met:** 178 tests green; revisions and passive violations covered; v1→v2 migration tested.
+**Pending:** the 7-day real-use trial.
 
 ## M2.75 — Trial gate (2–4 weeks of real use)
 Not code — a checkpoint. Collect: recording completion rate per market, median submit duration, and the share of `unexplained` / `backfilled` / `missing`. These numbers decide whether M3 starts with analytics or with friction work.

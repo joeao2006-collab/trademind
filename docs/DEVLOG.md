@@ -14,6 +14,32 @@ Template:
 
 ---
 
+## 2026-12-13 (h) — M2.5 implemented: per-market model
+
+**Done:**
+- Git initialized; baseline tag `v0.2.0-baseline` + `docs/VERSIONING.md`.
+- `core/calendar/markets.ts`: market registry, `resolveTargetSession`, `computePromptness`. The cell is the market's most recently closed session (no boundary hour, DST-safe).
+- Schema v2: `marketDays [market+date]`, `revisions`, `events.reasonCode`; dropped `marketCalendar`/`days.status`; v1→v2 migration flags ambiguous rows instead of duplicating them (STAT-7).
+- `saveMarketDay` appends revisions and preserves the first submission; `overrideColor` keeps events (fixes destructive override).
+- Questionnaire asks state (flat/holding) every day; continuous constraints run on no-trade days too → passive violations are red (D2).
+- Attribution measures h on the trading-day calendar with `denseSeries` (null on gaps), so a weekly benchmark cannot pose as h=1 (STAT-1); effective sample size + min-n suppression (STAT-2).
+- Streaks: primary = consecutive recorded (red does not break), secondary = all-green, plus a coverage ratio.
+- UI: single Today card, read-only per-market heatmap with `[A 股] [美股] [總覽]`, override-as-revision.
+- `navigator.storage.persist()` at startup.
+- 178 tests, typecheck, lint, build all green.
+
+**Applied from the review:** UX-1 (single entry surface), UX-2 (one-tap constraints), UX-3 (constraints phrased as facts), UX-6/UX-7 (revision, no destructive override), UX-9/STAT-3 (honest small-sample handling), STAT-1/2/5/7.
+
+**Deliberately deferred (recorded, not forgotten):**
+- Event-level outcomes as the primary attribution signal (STAT-3) — M3.
+- Pooled-across-markets headline with per-market drill-down (UX-9) — M3.
+- `missing`-day cohort + coverage header in attribution (STAT-5) — M3.
+- Pre-registered primary comparison (STAT-8) — M3.
+- The "next time, what will you do?" field on red days (UX-10) — next small addition.
+- Near-daily benchmark import (C1/STAT-9) — M3a.
+
+**Next:** trial the single card for a few days; then decide whether the red-day "next time" field or benchmark import comes first.
+
 ## 2026-12-13 (g) — Review response: docs realigned to the per-market model
 
 **Done:**
