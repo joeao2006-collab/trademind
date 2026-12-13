@@ -8,9 +8,11 @@ import { useDayCell } from '../features/calendar/useCalendar'
 import { TodayCard } from '../features/today/TodayCard'
 import { DaySheet } from '../features/day/DaySheet'
 import { BackupPanel } from '../features/settings/BackupPanel'
+import { AnalyticsPage } from '../features/analytics/AnalyticsPage'
+import { WeeklyReview } from '../features/review/WeeklyReview'
 
 type Status = 'loading' | 'ready' | 'error'
-type Tab = 'today' | 'calendar' | 'settings'
+type Tab = 'today' | 'calendar' | 'review' | 'analytics' | 'settings'
 
 export default function App() {
   const { t } = useTranslation()
@@ -59,6 +61,12 @@ export default function App() {
             <TabButton active={tab === 'calendar'} onClick={() => setTab('calendar')}>
               {t('nav.calendar')}
             </TabButton>
+            <TabButton active={tab === 'review'} onClick={() => setTab('review')}>
+              {t('nav.review')}
+            </TabButton>
+            <TabButton active={tab === 'analytics'} onClick={() => setTab('analytics')}>
+              {t('nav.analytics')}
+            </TabButton>
             <TabButton active={tab === 'settings'} onClick={() => setTab('settings')}>
               {t('nav.settings')}
             </TabButton>
@@ -66,6 +74,8 @@ export default function App() {
 
           {tab === 'today' && <TodayCard now={now} onOpenCalendar={() => setTab('calendar')} />}
           {tab === 'calendar' && <Heatmap now={now} onSelectDay={setSelected} />}
+          {tab === 'review' && <WeeklyReview now={now} />}
+          {tab === 'analytics' && <AnalyticsPage now={now} />}
           {tab === 'settings' && <BackupPanel />}
         </>
       )}

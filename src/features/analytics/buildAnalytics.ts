@@ -1,0 +1,95 @@
+import { HOLIDAY_CONFIG } from '../../core/calendar/holidays'
+import { isTradingDay } from '../../core/domain/calendar'
+import type { MarketId } from '../../core/calendar/markets'
+import { denseSeries } from '../../core/domain/attribution'
+import type { DayColor } from '../../core/domain/types'
+import type { BenchmarkValueRow, MarketDayRow, NetWorthRow } from '../../core/db/schema'
+
+/** Trading days of `market` within [from, to], ascending. */
+export function tradingDays(market: MarketId, from: string, to: string): string[] {
+  const out: string[] = []
+  const d = new Date(`${from}T12:00:00Z`)
+  const end = new Date(`${to}T12:00:00Z`)
+  while (d <= end) {
+    const date = d.toISOString().slice(0, 10)
+    if (isTradingDay(date, HOLIDAY_CONFIG) && marketOpen(date, market)) out.push(date)
+    d.setUTCDate(d.getUTCDate() + 1)
+  }
+  return out
+}
+
+function marketOpen(date: string, market: MarketId): boolean {
+  // isTradingDay covers both; check the specific market via the holiday sets.
+  return !HOLIDAY_CONFIG.holidays[market].has(date) && isWeekday(date)
+}
+
+function isWeekday(date: string): boolean {
+  const day = new Date(`${date}T12:00:00Z`).getUTCDay()
+  return day !== 0 && day !== 6
+}
+
+export interface MarketAnalyticsInput {
+  market: MarketId
+  accountId: string
+  days: string[]
+  netWorth: NetWorthRow[]
+  benchmark: BenchmarkValueRow[]
+  marketDays: MarketDayRow[]
+}
+
+export interface MarketAnalytics {
+  market: MarketId
+  dates: string[]
+  account: (number | null)[]
+  benchmark: (number | null)[]
+  colors: (DayColor | null)[]
+  hasBenchmark: boolean
+  /** True when at least one day has a color; without it there is nothing to bucket. */
+  hasColors: boolean
+}
+
+/**
+ * Assemble the dense per-market series used by curves and attribution.
+ * Account and benchmark are both projected onto the market's trading calendar
+ * with `denseSeries`, so gaps become nulls rather than shifted horizons.
+ */
+export function buildMarketAnalytics(input: MarketAnalyticsInput): MarketAnalytics {
+  const account = denseSeries(
+    input.days,
+    input.netWorth.filter((n) => n.accountId === input.accountId).map((n) => ({ date: n.date, value: n.value })),
+  )
+  const benchmark = denseSeries(
+    input.days,
+    input.benchmark.map((b) => ({ date: b.date, value: b.close })),
+  )
+  // Defensive: only this market's records may color this market's series.
+  const colorByDate = new Map(
+    input.marketDays.filter((d) => d.market === input.market).map((d) => [d.date, d.finalColor]),
+  )
+  const colors = input.days.map((d) => colorByDate.get(d) ?? null)
+
+  return {
+    market: input.market,
+    dates: input.days,
+    account,
+    benchmark,
+    colors,
+    hasBenchmark: benchmark.some((v) => v !== null),
+    hasColors: colors.some((c) => c !== null),
+  }
+}
+
+/** Range covering the earliest record through `now`. */
+export function analyticsRange(
+  netWorth: NetWorthRow[],
+  marketDays: MarketDayRow[],
+  now: Date,
+): { from: string; to: string } {
+  const dates = [
+    ...netWorth.map((n) => n.date),
+    ...marketDays.map((d) => d.date),
+  ].sort()
+  const to = now.toISOString().slice(0, 10)
+  const from = dates[0] ?? to
+  return { from, to }
+}
