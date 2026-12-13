@@ -50,8 +50,6 @@ describe('denseSeries', () => {
 })
 
 describe('forwardExcessOnCalendar — the STAT-1 fix', () => {
-  const calendar = ['d1', 'd2', 'd3', 'd4', 'd5', 'd6']
-
   it('measures h on the trading-day calendar', () => {
     const account = [100, 105, 110, 115, 120, 125]
     const bench = [100, 100, 100, 100, 100, 100]

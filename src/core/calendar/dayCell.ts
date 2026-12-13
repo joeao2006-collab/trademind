@@ -27,6 +27,7 @@ export interface DayCellInput {
     directColor?: DayColor | null
     unexplained?: boolean
     backfilled?: boolean
+    frozenAt?: string | null
     lockedAt?: string | null
     status?: string
   } | null

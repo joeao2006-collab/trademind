@@ -2,28 +2,31 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { seedDefaults } from '../core/db/seed'
 import { db } from '../core/db/db'
+import { requestPersistentStorage } from '../core/db/persistence'
 import { Heatmap } from '../features/calendar/Heatmap'
 import { useDayCell } from '../features/calendar/useCalendar'
+import { TodayCard } from '../features/today/TodayCard'
 import { DaySheet } from '../features/day/DaySheet'
 
 type Status = 'loading' | 'ready' | 'error'
+type Tab = 'today' | 'calendar'
 
 export default function App() {
   const { t } = useTranslation()
   const [status, setStatus] = useState<Status>('loading')
   const [error, setError] = useState<string | null>(null)
+  const [tab, setTab] = useState<Tab>('today')
   const [selected, setSelected] = useState<string | null>(null)
 
-  // A stable "now" per render session keeps live queries from thrashing.
+  // Stable "now" per session so live queries do not thrash.
   const now = useMemo(() => new Date(), [])
   const year = now.getFullYear()
 
   useEffect(() => {
     let cancelled = false
+    void requestPersistentStorage()
     seedDefaults(db)
-      .then(() => {
-        if (!cancelled) setStatus('ready')
-      })
+      .then(() => !cancelled && setStatus('ready'))
       .catch((e: unknown) => {
         if (cancelled) return
         setError(e instanceof Error ? e.message : String(e))
@@ -36,7 +39,7 @@ export default function App() {
 
   return (
     <main className="mx-auto min-h-screen max-w-3xl px-4 py-8">
-      <header className="mb-8">
+      <header className="mb-6">
         <h1 className="text-2xl font-semibold tracking-tight">{t('app.name')}</h1>
         <p className="mt-1 text-sm text-slate-400">{t('app.tagline')}</p>
       </header>
@@ -44,20 +47,51 @@ export default function App() {
       {status === 'loading' && <p className="text-sm text-slate-400">…</p>}
 
       {status === 'error' && (
-        <div className="rounded-lg border border-red-900 bg-red-950/40 p-4 text-sm text-red-200">
-          {error}
-        </div>
+        <div className="rounded-lg border border-red-900 bg-red-950/40 p-4 text-sm text-red-200">{error}</div>
       )}
 
-      {status === 'ready' && <Heatmap year={year} now={now} onSelectDay={setSelected} />}
+      {status === 'ready' && (
+        <>
+          <nav className="mb-5 flex gap-1 rounded-lg bg-slate-900 p-1" role="tablist">
+            <TabButton active={tab === 'today'} onClick={() => setTab('today')}>
+              {t('today.title')}
+            </TabButton>
+            <TabButton active={tab === 'calendar'} onClick={() => setTab('calendar')}>
+              {t('nav.calendar')}
+            </TabButton>
+          </nav>
 
-      {selected && <DaySheetContainer date={selected} now={now} onClose={() => setSelected(null)} />}
+          {tab === 'today' ? (
+            <TodayCard now={now} onOpenCalendar={() => setTab('calendar')} />
+          ) : (
+            <Heatmap year={year} now={now} onSelectDay={setSelected} />
+          )}
+        </>
+      )}
+
+      {selected && <DaySheetContainer date={selected} onClose={() => setSelected(null)} />}
     </main>
   )
 }
 
-function DaySheetContainer({ date, now, onClose }: { date: string; now: Date; onClose: () => void }) {
-  const cell = useDayCell(date, now)
+function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      onClick={onClick}
+      className={`touch-target flex-1 rounded-md px-3 text-sm transition ${
+        active ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-200'
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
+
+function DaySheetContainer({ date, onClose }: { date: string; onClose: () => void }) {
+  const cell = useDayCell(date)
   if (!cell) return null
-  return <DaySheet cell={cell} now={now} onClose={onClose} />
+  return <DaySheet cell={cell} onClose={onClose} />
 }

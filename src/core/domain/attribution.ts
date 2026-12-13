@@ -1,10 +1,4 @@
-import type {
-  AlignedPoint,
-  BenchmarkPoint,
-  ColorBuckets,
-  DayColor,
-  MoneyPoint,
-} from './types'
+import type { AlignedPoint, BenchmarkPoint, BucketStats, DayColor, MoneyPoint } from './types'
 
 /** Trading-day horizons used for attribution. */
 export const HORIZONS = [1, 5, 20] as const
@@ -107,15 +101,6 @@ export function median(values: number[]): number {
 export function effectiveSampleSize(n: number, h: number): number {
   if (n <= 0) return 0
   return Math.max(1, Math.floor(n / Math.max(1, h)))
-}
-
-export interface BucketStats {
-  n: number
-  nEff: number
-  mean: number | null
-  median: number | null
-  /** True when n is too small to show a mean; only the count is shown. */
-  suppressed: boolean
 }
 
 export interface AttributionInput {

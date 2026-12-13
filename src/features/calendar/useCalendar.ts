@@ -3,111 +3,121 @@ import { useMemo } from 'react'
 import { db } from '../../core/db/db'
 import { buildDayCell, type DayCell } from '../../core/calendar/dayCell'
 import { HOLIDAY_CONFIG } from '../../core/calendar/holidays'
-import {
-  datesOfYear,
-  isTradingDay,
-  lockStatus,
-  marketsOpenOn,
-} from '../../core/domain/calendar'
+import { isTradingDay, marketsOpenOn, datesOfYear } from '../../core/domain/calendar'
 import { deriveStreaks } from '../../core/domain/streaks'
 import type { DayColor, Market } from '../../core/domain/types'
-import type { EventRow } from '../../core/db/schema'
+import type { MarketDayRow } from '../../core/db/schema'
+import type { MarketId } from '../../core/calendar/markets'
 
-export interface CalendarData {
+export type CalendarView = MarketId | 'overview'
+
+export interface MarketCalendarData {
   cells: Map<string, DayCell>
-  streak: { nonRed: number; allGreen: number }
-  inceptionDate: string
-  dayBoundaryHour: number
-}
-
-interface StoredDay {
-  date: string
-  status?: string
-  autoColor?: DayColor | null
-  finalColor?: DayColor | null
-  directColor?: DayColor | null
-  unexplained?: boolean
-  backfilled?: boolean
-  lockedAt?: string | null
-  reflection?: string | null
+  streak: { recorded: number; allGreen: number; elapsed: number; recordedTotal: number }
 }
 
 /**
- * Live view of one year's calendar: cells composed from records + events,
- * plus streaks and the profile settings that affect the day boundary.
+ * Live per-market calendar. `overview` is worst-wins across markets and is
+ * display-only; it never feeds analytics.
  */
-export function useCalendar(year: number, now: Date): CalendarData | undefined {
+export function useCalendar(view: CalendarView, year: number): MarketCalendarData | undefined {
   const profile = useLiveQuery(() => db.profile.get('default'), [])
-  const days = useLiveQuery(() => db.days.toArray(), [])
+  const marketDays = useLiveQuery(() => db.marketDays.toArray(), [])
   const events = useLiveQuery(() => db.events.toArray(), [])
 
   return useMemo(() => {
-    if (!profile || !days || !events) return undefined
+    if (!profile || !marketDays || !events) return undefined
 
-    const daysByDate = new Map<string, StoredDay>(days.map((d) => [d.date, d]))
-    const eventsByDate = new Map<string, Pick<EventRow, 'kind'>[]>()
+    const daysByKey = new Map<string, MarketDayRow>(
+      marketDays.map((d) => [`${d.market}:${d.date}`, d]),
+    )
+    const eventsByKey = new Map<string, { kind: 'yellow' | 'red' }[]>()
     for (const e of events) {
-      const list = eventsByDate.get(e.date) ?? []
+      const key = `${e.market}:${e.date}`
+      const list = eventsByKey.get(key) ?? []
       list.push({ kind: e.kind })
-      eventsByDate.set(e.date, list)
+      eventsByKey.set(key, list)
     }
 
+    const markets: MarketId[] = view === 'overview' ? ['CN', 'US'] : [view]
     const cells = new Map<string, DayCell>()
-    const streakInput: { date: string; isTradingDay: boolean; state: DayCell['state']; backfilled: boolean }[] = []
+    const streakInput: { date: string; state: DayCell['state']; backfilled: boolean }[] = []
 
     for (const date of datesOfYear(year)) {
-      const markets = marketsOpenOn(date, HOLIDAY_CONFIG) as Market[]
-      const trading = markets.length > 0
-      const record = daysByDate.get(date) ?? null
-      const dayEvents = eventsByDate.get(date) ?? []
+      const open = marketsOpenOn(date, HOLIDAY_CONFIG) as Market[]
+      let merged: DayCell | null = null
 
-      const cell = buildDayCell({
-        date,
-        isTradingDay: trading,
-        markets,
-        inceptionDate: profile.inceptionDate,
-        record,
-        events: dayEvents,
-        lock: lockStatus(date, now, profile.dayBoundaryHour),
-      })
-
-      cells.set(date, cell)
-      if (trading) {
-        streakInput.push({
+      for (const market of markets) {
+        const trading = open.includes(market)
+        const record = daysByKey.get(`${market}:${date}`) ?? null
+        const dayEvents = eventsByKey.get(`${market}:${date}`) ?? []
+        const cell = buildDayCell({
           date,
           isTradingDay: trading,
-          state: cell.state,
-          backfilled: cell.backfilled,
+          markets: open,
+          inceptionDate: profile.inceptionDate,
+          record,
+          events: dayEvents,
+          lock: { editable: true, backfilled: false, locked: false },
         })
+        merged = merged ? worstWins(merged, cell) : cell
+
+        if (view !== 'overview' && trading) {
+          streakInput.push({ date, state: cell.state, backfilled: cell.backfilled })
+        }
       }
+
+      if (merged) cells.set(date, merged)
     }
 
     return {
       cells,
       streak: deriveStreaks(streakInput),
-      inceptionDate: profile.inceptionDate,
-      dayBoundaryHour: profile.dayBoundaryHour,
     }
-  }, [profile, days, events, year, now])
+  }, [profile, marketDays, events, view, year])
 }
 
-/** A single day's cell, for the detail sheet. */
-export function useDayCell(date: string, now: Date): DayCell | undefined {
+const RANK: Record<DayCell['state'], number> = {
+  red: 6,
+  yellow: 5,
+  green: 4,
+  missing: 3,
+  nonTrading: 2,
+  preTracking: 1,
+}
+
+/** Overview cell: the more serious of the two markets. */
+function worstWins(a: DayCell, b: DayCell): DayCell {
+  return RANK[b.state] > RANK[a.state] ? b : a
+}
+
+/** Single day across all markets, for the day detail sheet. */
+export function useDayCell(date: string): DayCell | undefined {
   const profile = useLiveQuery(() => db.profile.get('default'), [])
-  const day = useLiveQuery(() => db.days.get(date), [date])
+  const cn = useLiveQuery(() => db.marketDays.get(['CN', date]), [date])
+  const us = useLiveQuery(() => db.marketDays.get(['US', date]), [date])
   const events = useLiveQuery(() => db.events.where('date').equals(date).toArray(), [date])
 
   return useMemo(() => {
     if (!profile || !events) return undefined
-    const markets = marketsOpenOn(date, HOLIDAY_CONFIG) as Market[]
-    return buildDayCell({
-      date,
-      isTradingDay: isTradingDay(date, HOLIDAY_CONFIG),
-      markets,
-      inceptionDate: profile.inceptionDate,
-      record: day ?? null,
-      events,
-      lock: lockStatus(date, now, profile.dayBoundaryHour),
-    })
-  }, [profile, day, events, date, now])
+    const open = marketsOpenOn(date, HOLIDAY_CONFIG) as Market[]
+    const build = (market: MarketId) => {
+      const record = (market === 'CN' ? cn : us) ?? null
+      return buildDayCell({
+        date,
+        isTradingDay: open.includes(market),
+        markets: open,
+        inceptionDate: profile.inceptionDate,
+        record,
+        events: events.filter((e) => e.market === market),
+        lock: { editable: true, backfilled: false, locked: false },
+      })
+    }
+    const a = build('CN')
+    const b = build('US')
+    return worstWins(a, b)
+  }, [profile, cn, us, events, date])
 }
+
+export { isTradingDay }
+export type { DayColor }

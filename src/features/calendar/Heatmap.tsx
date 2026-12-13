@@ -1,14 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  dayOfMonth,
-  datesOfYear,
-  firstWeekdayOfMonth,
-  monthDates,
-} from '../../core/domain/calendar'
+import { coverage } from '../../core/domain/streaks'
 import type { DayState } from '../../core/domain/types'
 import type { DayCell } from '../../core/calendar/dayCell'
-import { useCalendar } from './useCalendar'
+import { useCalendar, type CalendarView } from './useCalendar'
 
 const STATE_CLASS: Record<DayState, string> = {
   green: 'bg-day-green',
@@ -35,37 +30,67 @@ const MONTH_KEYS = [
 
 type ViewMode = 'year' | 'month'
 
-interface HeatmapProps {
+const VIEWS: { id: CalendarView; labelKey: string }[] = [
+  { id: 'CN', labelKey: 'market.CN' },
+  { id: 'US', labelKey: 'market.US' },
+  { id: 'overview', labelKey: 'market.overview' },
+]
+
+/**
+ * Read-only per-market heatmap. It is a drill-down, not a second place to fill:
+ * the only way to record is the Today card.
+ */
+export function Heatmap({
+  year,
+  now,
+  onSelectDay,
+}: {
   year: number
   now: Date
   onSelectDay: (date: string) => void
-}
-
-export function Heatmap({ year, now, onSelectDay }: HeatmapProps) {
+}) {
   const { t } = useTranslation()
-  const data = useCalendar(year, now)
+  const [view, setView] = useState<CalendarView>('CN')
   const [mode, setMode] = useState<ViewMode>('year')
   const [month, setMonth] = useState(() => now.getMonth() + 1)
-
-  if (!data) {
-    return <p className="text-sm text-slate-500">…</p>
-  }
-
-  const cellsFor = (dates: string[]) =>
-    dates.map((date) => data.cells.get(date)).filter((c): c is DayCell => Boolean(c))
+  const data = useCalendar(view, year)
 
   return (
     <section aria-label={t('nav.calendar')}>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div role="group" aria-label={t('calendar.viewMode')} className="flex rounded-lg bg-slate-900 p-1">
-          <ModeButton active={mode === 'year'} onClick={() => setMode('year')}>
-            {t('calendar.yearView')}
-          </ModeButton>
-          <ModeButton active={mode === 'month'} onClick={() => setMode('month')}>
-            {t('calendar.monthView')}
-          </ModeButton>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div role="group" aria-label={t('calendar.market')} className="flex rounded-lg bg-slate-900 p-1">
+          {VIEWS.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              onClick={() => setView(v.id)}
+              aria-pressed={view === v.id}
+              className={`touch-target rounded-md px-3 text-sm transition ${
+                view === v.id ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {t(v.labelKey)}
+            </button>
+          ))}
         </div>
-
+        <div role="group" aria-label={t('calendar.viewMode')} className="flex rounded-lg bg-slate-900 p-1">
+          <button
+            type="button"
+            onClick={() => setMode('year')}
+            aria-pressed={mode === 'year'}
+            className={`touch-target rounded-md px-3 text-sm ${mode === 'year' ? 'bg-slate-700 text-white' : 'text-slate-400'}`}
+          >
+            {t('calendar.yearView')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('month')}
+            aria-pressed={mode === 'month'}
+            className={`touch-target rounded-md px-3 text-sm ${mode === 'month' ? 'bg-slate-700 text-white' : 'text-slate-400'}`}
+          >
+            {t('calendar.monthView')}
+          </button>
+        </div>
         {mode === 'month' && (
           <select
             aria-label={t('calendar.chooseMonth')}
@@ -82,33 +107,42 @@ export function Heatmap({ year, now, onSelectDay }: HeatmapProps) {
         )}
       </div>
 
-      <StreakBar streak={data.streak} />
+      {view === 'overview' && <p className="mb-3 text-xs text-slate-500">{t('calendar.overviewNote')}</p>}
 
-      <div className="mt-4">
-        {mode === 'year' ? (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(14px,1fr))] gap-1">
-            {cellsFor(datesOfYear(year)).map((cell) => (
-              <CellBox key={cell.date} cell={cell} onSelect={onSelectDay} />
-            ))}
-          </div>
-        ) : (
-          <MonthGrid year={year} month={month} cells={cellsFor(monthDates(year, month))} onSelect={onSelectDay} />
-        )}
-      </div>
+      {data && view !== 'overview' && <StreakBar streak={data.streak} />}
+
+      {!data ? (
+        <p className="mt-4 text-sm text-slate-500">…</p>
+      ) : mode === 'year' ? (
+        <YearGrid cells={data.cells} onSelect={onSelectDay} />
+      ) : (
+        <MonthGrid year={year} month={month} cells={data.cells} onSelect={onSelectDay} />
+      )}
 
       <Legend />
     </section>
   )
 }
 
-function StreakBar({ streak }: { streak: { nonRed: number; allGreen: number } }) {
+function StreakBar({
+  streak,
+}: {
+  streak: { recorded: number; allGreen: number; elapsed: number; recordedTotal: number }
+}) {
   const { t } = useTranslation()
+  const pct = Math.round(coverage(streak) * 100)
   return (
-    <div className="flex flex-wrap gap-2 text-xs">
+    <div className="mb-3 flex flex-wrap gap-2 text-xs">
       <span className="rounded-full bg-slate-900 px-3 py-1.5">
-        <span className="text-slate-400">{t('streaks.nonRed')} </span>
+        <span className="text-slate-400">{t('streaks.recorded')} </span>
         <strong className="text-emerald-400">
-          {streak.nonRed} {t('streaks.days')}
+          {streak.recorded} {t('streaks.days')}
+        </strong>
+      </span>
+      <span className="rounded-full bg-slate-900 px-3 py-1.5">
+        <span className="text-slate-400">{t('streaks.coverage')} </span>
+        <strong className="text-slate-200">
+          {streak.recordedTotal}/{streak.elapsed} ({pct}%)
         </strong>
       </span>
       <span className="rounded-full bg-slate-900 px-3 py-1.5">
@@ -121,26 +155,20 @@ function StreakBar({ streak }: { streak: { nonRed: number; allGreen: number } })
   )
 }
 
-function ModeButton({
-  active,
-  onClick,
-  children,
+function YearGrid({
+  cells,
+  onSelect,
 }: {
-  active: boolean
-  onClick: () => void
-  children: React.ReactNode
+  cells: Map<string, DayCell>
+  onSelect: (date: string) => void
 }) {
+  const list = [...cells.values()].sort((a, b) => a.date.localeCompare(b.date))
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`touch-target rounded-md px-3 text-sm transition ${
-        active ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-200'
-      }`}
-    >
-      {children}
-    </button>
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(14px,1fr))] gap-1">
+      {list.map((cell) => (
+        <CellBox key={cell.date} cell={cell} onSelect={onSelect} />
+      ))}
+    </div>
   )
 }
 
@@ -170,12 +198,10 @@ function CellBox({
       {showNumber && (
         <span
           className={`absolute inset-0 flex items-center justify-center text-[11px] ${
-            cell.state === 'nonTrading' || cell.state === 'preTracking'
-              ? 'text-slate-500'
-              : 'text-white/90'
+            cell.state === 'nonTrading' || cell.state === 'preTracking' ? 'text-slate-500' : 'text-white/90'
           }`}
         >
-          {dayOfMonth(cell.date)}
+          {Number(cell.date.slice(8, 10))}
         </span>
       )}
     </button>
@@ -190,11 +216,14 @@ function MonthGrid({
 }: {
   year: number
   month: number
-  cells: DayCell[]
+  cells: Map<string, DayCell>
   onSelect: (date: string) => void
 }) {
   const { t } = useTranslation()
-  const leading = firstWeekdayOfMonth(year, month)
+  const leading = new Date(year, month - 1, 1).getDay()
+  const list = [...cells.values()]
+    .filter((c) => c.date.startsWith(`${year}-${String(month).padStart(2, '0')}`))
+    .sort((a, b) => a.date.localeCompare(b.date))
 
   return (
     <div className="max-w-md">
@@ -209,7 +238,7 @@ function MonthGrid({
         {Array.from({ length: leading }, (_, i) => (
           <div key={`blank-${i}`} />
         ))}
-        {cells.map((cell) => (
+        {list.map((cell) => (
           <CellBox key={cell.date} cell={cell} onSelect={onSelect} showNumber />
         ))}
       </div>
@@ -231,6 +260,3 @@ function Legend() {
     </ul>
   )
 }
-
-export { STATE_CLASS, STATE_LABEL_KEY }
-export type { DayCell }

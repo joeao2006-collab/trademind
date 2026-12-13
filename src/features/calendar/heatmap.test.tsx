@@ -1,103 +1,101 @@
 import 'fake-indexeddb/auto'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { initI18n } from '../../core/i18n'
-import { TradeMindDB } from '../../core/db/db'
 import { seedDefaults } from '../../core/db/seed'
-import { saveDay } from '../../core/db/days'
+import { saveMarketDay } from '../../core/db/days'
 import { Heatmap } from './Heatmap'
 
-/**
- * The Heatmap component reads from the singleton `db`. Rather than mocking the
- * module, these tests exercise the real persistence path: we seed a separate
- * database and point the singleton at it.
- */
 import { db as singleton } from '../../core/db/db'
-
-let testDb: TradeMindDB
-let counter = 0
 
 beforeEach(async () => {
   await initI18n('zh-Hant')
-  testDb = new TradeMindDB(`heatmap-${counter++}`)
-  await testDb.open()
-  await seedDefaults(testDb)
-  // Swap the singleton's internal tables by copying data into the real db.
   await singleton.delete()
   await singleton.open()
   await seedDefaults(singleton)
 })
 
-afterEach(async () => {
-  await testDb.delete()
-})
-
 const NOW = new Date(2026, 2, 10, 12, 0)
 
 describe('Heatmap', () => {
-  it('renders one cell per day of the year', async () => {
+  it('renders a cell per day of the year for the default market', async () => {
     const { container } = render(<Heatmap year={2026} now={NOW} onSelectDay={() => {}} />)
     await waitFor(() => expect(container.querySelectorAll('[data-day-cell]').length).toBe(365))
   })
 
-  it('marks weekends as closed', async () => {
+  it('shows the market switcher with three views', async () => {
     render(<Heatmap year={2026} now={NOW} onSelectDay={() => {}} />)
-    await waitFor(() => expect(screen.getByLabelText('2026-03-07 休市')).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'A 股' })).toBeTruthy())
+    expect(screen.getByRole('button', { name: '美股' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '總覽' })).toBeTruthy()
   })
 
-  it('reflects a saved red day', async () => {
-    await saveDay({
+  it('reflects a recorded CN day, not a US day', async () => {
+    await saveMarketDay({
+      market: 'CN',
       date: '2026-03-05',
-      isTradingDay: true,
-      marketsOpen: ['CN', 'US'],
-      answered: false,
-      autoColor: null,
+      answered: true,
+      state: 'flat',
+      autoColor: 'red',
       finalColor: 'red',
-      directColor: 'red',
       backfilled: false,
-      locked: false,
+      frozen: false,
+      events: [{ kind: 'red', reasonCode: 'constraint-violated' }],
+    })
+    const { container } = render(<Heatmap year={2026} now={NOW} onSelectDay={() => {}} />)
+    await waitFor(() => {
+      expect(container.querySelector('[data-day-cell="2026-03-05"]')?.getAttribute('data-state')).toBe('red')
+    })
+
+    // Switching to US must show that date as unrecorded (separate record).
+    fireEvent.click(screen.getByRole('button', { name: '美股' }))
+    await waitFor(() => {
+      expect(container.querySelector('[data-day-cell="2026-03-05"]')?.getAttribute('data-state')).not.toBe('red')
+    })
+  })
+
+  it('overview takes the worse of the two markets', async () => {
+    await saveMarketDay({
+      market: 'CN',
+      date: '2026-03-04',
+      answered: true,
+      state: 'flat',
+      autoColor: 'green',
+      finalColor: 'green',
+      backfilled: false,
+      frozen: false,
       events: [],
     })
-    const { container } = render(<Heatmap year={2026} now={NOW} onSelectDay={() => {}} />)
-    await waitFor(() => {
-      const cell = container.querySelector('[data-day-cell="2026-03-05"]')
-      expect(cell?.getAttribute('data-state')).toBe('red')
-    })
-  })
-
-  it('shows a yellow day from a saved event', async () => {
-    await saveDay({
-      date: '2026-03-06',
-      isTradingDay: true,
-      marketsOpen: ['CN', 'US'],
+    await saveMarketDay({
+      market: 'US',
+      date: '2026-03-04',
       answered: true,
-      autoColor: 'yellow',
-      finalColor: 'yellow',
+      state: 'holding',
+      autoColor: 'red',
+      finalColor: 'red',
       backfilled: false,
-      locked: false,
-      events: [{ market: 'US', kind: 'yellow' }],
+      frozen: false,
+      events: [{ kind: 'red', reasonCode: 'constraint-violated' }],
     })
     const { container } = render(<Heatmap year={2026} now={NOW} onSelectDay={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: '總覽' }))
     await waitFor(() => {
-      expect(
-        container.querySelector('[data-day-cell="2026-03-06"]')?.getAttribute('data-state'),
-      ).toBe('yellow')
+      expect(container.querySelector('[data-day-cell="2026-03-04"]')?.getAttribute('data-state')).toBe('red')
     })
   })
 
-  it('switches to month view and shows only that month', async () => {
+  it('shows the recorded streak and coverage', async () => {
+    render(<Heatmap year={2026} now={NOW} onSelectDay={() => {}} />)
+    await waitFor(() => expect(screen.getByText('連續記錄')).toBeTruthy())
+    expect(screen.getByText('記錄覆蓋')).toBeTruthy()
+  })
+
+  it('switches to month view', async () => {
     const { container } = render(<Heatmap year={2026} now={NOW} onSelectDay={() => {}} />)
     await waitFor(() => expect(container.querySelectorAll('[data-day-cell]').length).toBe(365))
-
     fireEvent.click(screen.getByRole('button', { name: '單月' }))
     fireEvent.change(screen.getByLabelText('選擇月份'), { target: { value: '3' } })
     expect(container.querySelectorAll('[data-day-cell]').length).toBe(31)
-  })
-
-  it('shows both streak counters', async () => {
-    render(<Heatmap year={2026} now={NOW} onSelectDay={() => {}} />)
-    await waitFor(() => expect(screen.getByText('連續非紅')).toBeTruthy())
-    expect(screen.getByText('連續全綠')).toBeTruthy()
   })
 
   it('calls onSelectDay when a cell is clicked', async () => {

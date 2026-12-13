@@ -7,11 +7,17 @@ export interface ExportDocument {
   data: Record<string, unknown[]>
 }
 
+/**
+ * Source-of-truth tables only. Derived data (trading-day status, colors,
+ * streaks, merged series) and bundled reference data are excluded and rebuilt
+ * on load, so an old backup can never overwrite a newer built-in calendar.
+ */
 const TABLES = [
   'profile',
   'accounts',
   'rules',
-  'days',
+  'marketDays',
+  'revisions',
   'events',
   'tags',
   'netWorthEntries',
@@ -20,11 +26,9 @@ const TABLES = [
   'holdingsSnapshots',
   'benchmarks',
   'benchmarkValues',
-  'marketCalendar',
   'appMeta',
 ] as const
 
-/** Serialize the whole database to a versioned document. */
 export async function exportDatabase(
   database: TradeMindDB,
   exportedAt = new Date().toISOString(),
@@ -44,12 +48,9 @@ export interface ImportResult {
 
 /**
  * Replace the database contents with an exported document.
- * Validates the format and schema version; refuses silently-lossy merges.
+ * Refuses a future schema version (downgrade) and validates the table set.
  */
-export async function importDatabase(
-  database: TradeMindDB,
-  doc: unknown,
-): Promise<ImportResult> {
+export async function importDatabase(database: TradeMindDB, doc: unknown): Promise<ImportResult> {
   if (!isExportDocument(doc)) return { ok: false, error: 'bad-format', tables: 0 }
   if (doc.schemaVersion > SCHEMA_VERSION) return { ok: false, error: 'bad-version', tables: 0 }
   for (const name of TABLES) {
