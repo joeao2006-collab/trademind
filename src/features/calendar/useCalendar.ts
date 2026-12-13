@@ -97,8 +97,14 @@ function worstWins(a: DayCell, b: DayCell): DayCell {
   return RANK[b.state] > RANK[a.state] ? b : a
 }
 
-/** Single day across all markets, for the day detail sheet. */
-export function useDayCell(date: string): DayCell | undefined {
+/**
+ * Single day across all markets, for the day detail sheet.
+ *
+ * A color may only be changed while the day is still the market's **current**
+ * session (i.e. not closed yet). Once a session has closed, its color is
+ * history: you cannot repaint a past day.
+ */
+export function useDayCell(date: string, now: Date): DayCell | undefined {
   const profile = useLiveQuery(() => db.profile.get('default'), [])
   const cn = useLiveQuery(() => db.marketDays.get(['CN', date]), [date])
   const us = useLiveQuery(() => db.marketDays.get(['US', date]), [date])
@@ -109,6 +115,7 @@ export function useDayCell(date: string): DayCell | undefined {
     const open = marketsOpenOn(date, HOLIDAY_CONFIG) as Market[]
     const build = (market: MarketId) => {
       const record = (market === 'CN' ? cn : us) ?? null
+      const editable = !isSessionClosed(market, date, now)
       return buildDayCell({
         date,
         isTradingDay: open.includes(market),
@@ -116,13 +123,11 @@ export function useDayCell(date: string): DayCell | undefined {
         inceptionDate: profile.inceptionDate,
         record,
         events: events.filter((e) => e.market === market),
-        lock: { editable: true, backfilled: false, locked: false },
+        lock: { editable, backfilled: false, locked: !editable },
       })
     }
-    const a = build('CN')
-    const b = build('US')
-    return worstWins(a, b)
-  }, [profile, cn, us, events, date])
+    return worstWins(build('CN'), build('US'))
+  }, [profile, cn, us, events, date, now])
 }
 
 export { isTradingDay }

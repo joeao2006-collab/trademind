@@ -229,3 +229,41 @@ export async function getRevisions(market: Market, date: string): Promise<Revisi
 export async function getNetWorthForDate(date: string): Promise<NetWorthRow[]> {
   return db.netWorthEntries.where('date').equals(date).toArray()
 }
+
+export interface DayReturn {
+  accountId: string
+  value: number
+  prevValue: number
+  prevDate: string
+  /** Absolute change in minor units. */
+  change: number
+  /** Fractional change, or null when the prior value is not positive. */
+  changePct: number | null
+}
+
+/**
+ * Return for one account on one date, versus its previous recorded value.
+ * Returns null when there is no value for this date or no earlier one.
+ */
+export async function getDayReturn(accountId: string, date: string): Promise<DayReturn | null> {
+  const rows = await db.netWorthEntries.where('accountId').equals(accountId).sortBy('date')
+  const index = rows.findIndex((r) => r.date === date)
+  if (index <= 0) return null
+  const current = rows[index]
+  const prev = rows[index - 1]
+  const change = current.value - prev.value
+  return {
+    accountId,
+    value: current.value,
+    prevValue: prev.value,
+    prevDate: prev.date,
+    change,
+    changePct: prev.value > 0 ? change / prev.value : null,
+  }
+}
+
+/** All revisions for a market day, newest first. */
+export async function getRevisionHistory(market: Market, date: string): Promise<RevisionRow[]> {
+  const rows = await db.revisions.where('[market+date]').equals([market, date]).sortBy('at')
+  return rows.reverse()
+}

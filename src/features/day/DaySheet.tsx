@@ -1,14 +1,20 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { getEventsForDate, overrideColor } from '../../core/db/days'
+import { db } from '../../core/db/db'
+import {
+  getDayReturn,
+  getEventsForDate,
+  getRevisionHistory,
+  overrideColor,
+} from '../../core/db/days'
 import type { DayColor, Market } from '../../core/domain/types'
 import type { DayCell } from '../../core/calendar/dayCell'
-import { useState } from 'react'
 
 /**
- * Read-only day detail. Recording happens on the Today card; from here the user
- * may override the color (with a mandatory reason, appended as a revision) or
- * add a reflection. This sheet never deletes events.
+ * Day detail. Shows the day's conduct, events, that day's return and any
+ * revisions. Changing the color is a small, secondary action at the bottom —
+ * and it is disabled for past days (see `isEditable`).
  */
 export function DaySheet({ cell, onClose }: { cell: DayCell; onClose: () => void }) {
   const { t } = useTranslation()
@@ -16,19 +22,16 @@ export function DaySheet({ cell, onClose }: { cell: DayCell; onClose: () => void
   const [reason, setReason] = useState('')
   const [saving, setSaving] = useState(false)
 
-  const events = useLiveQuery(
-    async () => {
-      const [cn, us] = await Promise.all([
-        getEventsForDate('CN', cell.date),
-        getEventsForDate('US', cell.date),
-      ])
-      return [...cn, ...us]
-    },
-    [cell.date],
-  )
-
-  const isNeutral = cell.state === 'nonTrading' || cell.state === 'preTracking'
   const market: Market = cell.markets[0] ?? 'US'
+  const isNeutral = cell.state === 'nonTrading' || cell.state === 'preTracking'
+
+  const events = useLiveQuery(() => getEventsForDate(market, cell.date), [market, cell.date])
+  const revisions = useLiveQuery(() => getRevisionHistory(market, cell.date), [market, cell.date])
+  const returns = useLiveQuery(async () => {
+    const accounts = await db.accounts.filter((a) => a.active).toArray()
+    const rows = await Promise.all(accounts.map((a) => getDayReturn(a.id, cell.date)))
+    return rows.filter((r): r is NonNullable<typeof r> => r !== null)
+  }, [cell.date])
 
   return (
     <div
@@ -44,7 +47,7 @@ export function DaySheet({ cell, onClose }: { cell: DayCell; onClose: () => void
       >
         <div className="mb-4 flex items-start justify-between">
           <div>
-            <p className="text-xs text-slate-500">{cell.date}</p>
+            <p className="text-xs text-slate-500">{t(`market.${market}`)} · {cell.date}</p>
             <h2 className="text-lg font-semibold">{t(`day.${cell.state}`)}</h2>
             {cell.backfilled && <p className="mt-1 text-[11px] text-sky-400">{t('day.backfilledTag')}</p>}
           </div>
@@ -56,67 +59,122 @@ export function DaySheet({ cell, onClose }: { cell: DayCell; onClose: () => void
         {isNeutral ? (
           <p className="text-sm text-slate-400">{t('day.neutralHint')}</p>
         ) : (
-          <div className="space-y-4">
-            {events && events.length > 0 ? (
-              <div className="space-y-2">
-                <p className="text-xs uppercase tracking-wide text-slate-500">{t('day.events')}</p>
-                {events.map((e) => (
-                  <div key={e.id} className="rounded-lg bg-slate-900 px-3 py-2 text-sm">
-                    <span className={e.kind === 'red' ? 'text-red-400' : 'text-yellow-400'}>{t(`day.${e.kind}`)}</span>
-                    {e.reasonCode && <span className="ml-2 text-xs text-slate-500">{e.reasonCode}</span>}
-                    {e.severity !== null && <span className="ml-2 text-xs text-slate-500">★{e.severity}</span>}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-amber-400">{t('day.unexplainedTag')}</p>
+          <div className="space-y-5">
+            <section>
+              <p className="mb-2 text-xs uppercase tracking-wide text-slate-500">{t('day.returnTitle')}</p>
+              {!returns ? (
+                <p className="text-sm text-slate-500">…</p>
+              ) : returns.length === 0 ? (
+                <p className="text-sm text-slate-500">{t('day.noNetWorth')}</p>
+              ) : (
+                <div className="space-y-1">
+                  {returns.map((r) => (
+                    <div key={r.accountId} className="flex items-baseline justify-between text-sm">
+                      <span className="text-slate-400">{t(`market.${accountOf(r.accountId)}`)}</span>
+                      <span className={r.change >= 0 ? 'text-emerald-400' : 'text-red-400'}>
+                        {(r.change / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                        {r.changePct !== null && ` (${(r.changePct * 100).toFixed(2)}%)`}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section>
+              <p className="mb-2 text-xs uppercase tracking-wide text-slate-500">{t('day.events')}</p>
+              {events && events.length > 0 ? (
+                <div className="space-y-2">
+                  {events.map((e) => (
+                    <div key={e.id} className="rounded-lg bg-slate-900 px-3 py-2 text-sm">
+                      <span className={e.kind === 'red' ? 'text-red-400' : 'text-yellow-400'}>
+                        {t(`day.${e.kind}`)}
+                      </span>
+                      {e.reasonCode && <span className="ml-2 text-xs text-slate-500">{e.reasonCode}</span>}
+                      {e.severity !== null && <span className="ml-2 text-xs text-slate-500">★{e.severity}</span>}
+                      {e.description && <p className="mt-1 text-xs text-slate-400">{e.description}</p>}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-amber-400">{t('day.unexplainedTag')}</p>
+              )}
+            </section>
+
+            {revisions && revisions.length > 0 && (
+              <section>
+                <p className="mb-2 text-xs uppercase tracking-wide text-slate-500">{t('day.history')}</p>
+                <div className="space-y-1 text-xs text-slate-500">
+                  {revisions.map((r) => (
+                    <div key={r.id}>
+                      {r.at.slice(0, 16).replace('T', ' ')} · {t('day.revised')}
+                      {r.reason ? ` — ${r.reason}` : ''}
+                    </div>
+                  ))}
+                </div>
+              </section>
             )}
 
-            <div className="space-y-2">
-              <p className="text-sm text-slate-300">{t('day.overrideHint')}</p>
-              <div className="grid grid-cols-3 gap-2">
-                {(['green', 'yellow', 'red'] as DayColor[]).map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setOverride(c)}
-                    aria-pressed={override === c}
-                    className={`touch-target rounded-lg py-3 text-sm text-white ${
-                      c === 'green' ? 'bg-day-green' : c === 'yellow' ? 'bg-day-yellow' : 'bg-day-red'
-                    } ${override === c ? 'ring-2 ring-white' : 'opacity-70'}`}
-                  >
-                    {t(`day.${c}`)}
-                  </button>
-                ))}
-              </div>
-              <textarea
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                rows={2}
-                className="w-full rounded-lg bg-slate-900 p-3 text-sm"
-                placeholder={t('day.overrideReasonPlaceholder')}
-              />
-              <button
-                type="button"
-                disabled={!override || reason.trim().length === 0 || saving}
-                onClick={async () => {
-                  if (!override) return
-                  setSaving(true)
-                  try {
-                    await overrideColor(market, cell.date, override, reason)
-                    onClose()
-                  } finally {
-                    setSaving(false)
-                  }
-                }}
-                className="touch-target w-full rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
-              >
-                {t('actions.save')}
-              </button>
-            </div>
+            {cell.editable ? (
+              <section className="border-t border-slate-800 pt-4">
+                <details>
+                  <summary className="cursor-pointer text-sm text-slate-400 hover:text-slate-300">
+                    {t('day.changeColor')}
+                  </summary>
+                  <div className="mt-3 space-y-2">
+                    <p className="text-xs text-slate-500">{t('day.overrideHint')}</p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {(['green', 'yellow', 'red'] as DayColor[]).map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => setOverride(c)}
+                          aria-pressed={override === c}
+                          className={`touch-target rounded-lg py-2.5 text-sm text-white ${
+                            c === 'green' ? 'bg-day-green' : c === 'yellow' ? 'bg-day-yellow' : 'bg-day-red'
+                          } ${override === c ? 'ring-2 ring-white' : 'opacity-60'}`}
+                        >
+                          {t(`day.${c}`)}
+                        </button>
+                      ))}
+                    </div>
+                    <textarea
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                      rows={2}
+                      className="w-full rounded-lg bg-slate-900 p-3 text-sm"
+                      placeholder={t('day.overrideReasonPlaceholder')}
+                    />
+                    <button
+                      type="button"
+                      disabled={!override || reason.trim().length === 0 || saving}
+                      onClick={async () => {
+                        if (!override) return
+                        setSaving(true)
+                        try {
+                          await overrideColor(market, cell.date, override, reason)
+                          onClose()
+                        } finally {
+                          setSaving(false)
+                        }
+                      }}
+                      className="touch-target w-full rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+                    >
+                      {t('actions.save')}
+                    </button>
+                  </div>
+                </details>
+              </section>
+            ) : (
+              <p className="border-t border-slate-800 pt-4 text-xs text-slate-500">{t('day.pastLocked')}</p>
+            )}
           </div>
         )}
       </div>
     </div>
   )
+}
+
+function accountOf(accountId: string): string {
+  return accountId === 'cn' ? 'CN' : accountId === 'us' ? 'US' : accountId
 }

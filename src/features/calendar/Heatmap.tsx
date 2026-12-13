@@ -43,11 +43,9 @@ const VIEWS: { id: CalendarView; labelKey: string }[] = [
  * the only way to record is the Today card.
  */
 export function Heatmap({
-  year,
   now,
   onSelectDay,
 }: {
-  year: number
   now: Date
   onSelectDay: (date: string) => void
 }) {
@@ -55,7 +53,12 @@ export function Heatmap({
   const [view, setView] = useState<CalendarView>('CN')
   const [mode, setMode] = useState<ViewMode>('year')
   const [month, setMonth] = useState(() => now.getMonth() + 1)
+  const [year, setYear] = useState(() => now.getFullYear())
   const data = useCalendar(view, year, now)
+
+  // Years from the first tracked year through this year, plus one ahead.
+  const thisYear = now.getFullYear()
+  const years = Array.from({ length: thisYear + 1 - 2025 + 1 }, (_, i) => 2025 + i)
 
   return (
     <section aria-label={t('nav.calendar')}>
@@ -75,6 +78,18 @@ export function Heatmap({
             </button>
           ))}
         </div>
+        <select
+          aria-label={t('calendar.chooseYear')}
+          value={year}
+          onChange={(e) => setYear(Number(e.target.value))}
+          className="touch-target rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm"
+        >
+          {years.map((y) => (
+            <option key={y} value={y}>
+              {y}
+            </option>
+          ))}
+        </select>
         <div role="group" aria-label={t('calendar.viewMode')} className="flex rounded-lg bg-slate-900 p-1">
           <button
             type="button"

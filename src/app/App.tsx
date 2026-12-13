@@ -21,7 +21,6 @@ export default function App() {
 
   // Stable "now" per session so live queries do not thrash.
   const now = useMemo(() => new Date(), [])
-  const year = now.getFullYear()
 
   useEffect(() => {
     let cancelled = false
@@ -66,12 +65,14 @@ export default function App() {
           </nav>
 
           {tab === 'today' && <TodayCard now={now} onOpenCalendar={() => setTab('calendar')} />}
-          {tab === 'calendar' && <Heatmap year={year} now={now} onSelectDay={setSelected} />}
+          {tab === 'calendar' && <Heatmap now={now} onSelectDay={setSelected} />}
           {tab === 'settings' && <BackupPanel />}
         </>
       )}
 
-      {selected && <DaySheetContainer date={selected} onClose={() => setSelected(null)} />}
+      {selected && (
+        <DaySheetContainer date={selected} now={now} onClose={() => setSelected(null)} />
+      )}
     </main>
   )
 }
@@ -92,8 +93,8 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
   )
 }
 
-function DaySheetContainer({ date, onClose }: { date: string; onClose: () => void }) {
-  const cell = useDayCell(date)
+function DaySheetContainer({ date, now, onClose }: { date: string; now: Date; onClose: () => void }) {
+  const cell = useDayCell(date, now)
   if (!cell) return null
   return <DaySheet cell={cell} onClose={onClose} />
 }

@@ -19,12 +19,12 @@ const NOW = new Date(2026, 2, 10, 12, 0)
 
 describe('Heatmap', () => {
   it('renders a cell per day of the year for the default market', async () => {
-    const { container } = render(<Heatmap year={2026} now={NOW} onSelectDay={() => {}} />)
+    const { container } = render(<Heatmap now={NOW} onSelectDay={() => {}} />)
     await waitFor(() => expect(container.querySelectorAll('[data-day-cell]').length).toBe(365))
   })
 
   it('shows the market switcher with three views', async () => {
-    render(<Heatmap year={2026} now={NOW} onSelectDay={() => {}} />)
+    render(<Heatmap now={NOW} onSelectDay={() => {}} />)
     await waitFor(() => expect(screen.getByRole('button', { name: 'A 股' })).toBeTruthy())
     expect(screen.getByRole('button', { name: '美股' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '總覽' })).toBeTruthy()
@@ -42,7 +42,7 @@ describe('Heatmap', () => {
       frozen: false,
       events: [{ kind: 'red', reasonCode: 'constraint-violated' }],
     })
-    const { container } = render(<Heatmap year={2026} now={NOW} onSelectDay={() => {}} />)
+    const { container } = render(<Heatmap now={NOW} onSelectDay={() => {}} />)
     await waitFor(() => {
       expect(container.querySelector('[data-day-cell="2026-03-05"]')?.getAttribute('data-state')).toBe('red')
     })
@@ -77,7 +77,7 @@ describe('Heatmap', () => {
       frozen: false,
       events: [{ kind: 'red', reasonCode: 'constraint-violated' }],
     })
-    const { container } = render(<Heatmap year={2026} now={NOW} onSelectDay={() => {}} />)
+    const { container } = render(<Heatmap now={NOW} onSelectDay={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: '總覽' }))
     await waitFor(() => {
       expect(container.querySelector('[data-day-cell="2026-03-04"]')?.getAttribute('data-state')).toBe('red')
@@ -85,13 +85,13 @@ describe('Heatmap', () => {
   })
 
   it('shows the recorded streak and coverage', async () => {
-    render(<Heatmap year={2026} now={NOW} onSelectDay={() => {}} />)
+    render(<Heatmap now={NOW} onSelectDay={() => {}} />)
     await waitFor(() => expect(screen.getByText('連續記錄')).toBeTruthy())
     expect(screen.getByText('記錄覆蓋')).toBeTruthy()
   })
 
   it('switches to month view', async () => {
-    const { container } = render(<Heatmap year={2026} now={NOW} onSelectDay={() => {}} />)
+    const { container } = render(<Heatmap now={NOW} onSelectDay={() => {}} />)
     await waitFor(() => expect(container.querySelectorAll('[data-day-cell]').length).toBe(365))
     fireEvent.click(screen.getByRole('button', { name: '單月' }))
     fireEvent.change(screen.getByLabelText('選擇月份'), { target: { value: '3' } })
@@ -100,7 +100,7 @@ describe('Heatmap', () => {
 
   it('calls onSelectDay when a cell is clicked', async () => {
     let picked: string | null = null
-    render(<Heatmap year={2026} now={NOW} onSelectDay={(d) => { picked = d }} />)
+    render(<Heatmap now={NOW} onSelectDay={(d) => { picked = d }} />)
     // 2026-03-09 is a closed, unrecorded trading day at NOW (03-10 12:00).
     await waitFor(() => expect(screen.getByLabelText('2026-03-09 未記錄')).toBeTruthy())
     fireEvent.click(screen.getByLabelText('2026-03-09 未記錄'))
@@ -108,9 +108,21 @@ describe('Heatmap', () => {
   })
 
   it('marks today as pending when its session has not closed', async () => {
-    const { container } = render(<Heatmap year={2026} now={NOW} onSelectDay={() => {}} />)
+    const { container } = render(<Heatmap now={NOW} onSelectDay={() => {}} />)
     await waitFor(() => {
       expect(container.querySelector('[data-day-cell="2026-03-10"]')?.getAttribute('data-state')).toBe('pending')
     })
+  })
+})
+
+describe('year selector', () => {
+  it('offers a year picker and switches years', async () => {
+    const { container } = render(<Heatmap now={NOW} onSelectDay={() => {}} />)
+    await waitFor(() => expect(container.querySelectorAll('[data-day-cell]').length).toBe(365))
+    const select = screen.getByLabelText('選擇年份') as HTMLSelectElement
+    expect(select.value).toBe('2026')
+    fireEvent.change(select, { target: { value: '2025' } })
+    await waitFor(() => expect(screen.getByLabelText('選擇年份')).toBeTruthy())
+    expect((screen.getByLabelText('選擇年份') as HTMLSelectElement).value).toBe('2025')
   })
 })
