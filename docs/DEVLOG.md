@@ -75,7 +75,7 @@ Template:
 ## 2026-12-13 (g) — Review response: docs realigned to the per-market model
 
 **Done:**
-- Read `problem.md` (external review) and **verified every claim against the code** — the review only saw docs.
+- Read the external review (now archived at `docs/reviews/2026-12-13-external-review.md`) and **verified every claim against the code** — the review only saw docs.
 - Rewrote `PRD.md`, `QUESTIONNAIRE.md`, `DATA_MODEL.md`, `ARCHITECTURE.md`, `ROADMAP.md` to the per-market model; added ADR 0005; amended ADR 0004 with small-sample honesty.
 - Computed (not guessed) that a 21:00 boundary mis-assigns the A-share session, and that 05:00/08:00/09:00 are correct for both — which drove the decision below.
 

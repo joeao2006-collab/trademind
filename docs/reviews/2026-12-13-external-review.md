@@ -1,3 +1,7 @@
+> **狀態：歷史文件。** 這是 M2 完成後的獨立審查，記錄當時的設計問題。
+> 其中多數已在 M2.5 與 M3 修正，處理結果見 [`../DEVLOG.md`](../DEVLOG.md) 的
+> (f)(g)(h)(i) 條目；少數經對照程式碼後判定為誤判。保留是為了記錄設計演進。
+
 # TradeMind 項目審查與建議
 
 - **審查對象:** PRD / ARCHITECTURE / DATA_MODEL / QUESTIONNAIRE / ROADMAP / WORKFLOW / DEVLOG / ADR 0001–0004
