@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { DateField } from '../../components/DateField'
 
 export interface GridRow {
   id: string
@@ -13,6 +14,9 @@ export interface GridColumn {
   type?: 'text' | 'number' | 'date'
   /** Column width hint, in `fr` units. */
   flex?: number
+  /** Bounds for date columns. */
+  min?: string
+  max?: string
 }
 
 let rowCounter = 0
@@ -86,18 +90,29 @@ export function GridEditor({
           className="grid items-center gap-2"
           style={{ gridTemplateColumns: `${columns.map((c) => `${c.flex ?? 1}fr`).join(' ')} 2.5rem` }}
         >
-          {columns.map((col, colIndex) => (
-            <input
-              key={col.key}
-              type={col.type ?? 'text'}
-              inputMode={col.type === 'number' ? 'decimal' : undefined}
-              value={row.values[colIndex] ?? ''}
-              placeholder={col.placeholder}
-              aria-label={`${col.label} ${rowIndex + 1}`}
-              onChange={(e) => setCell(rowIndex, colIndex, e.target.value)}
-              className="min-w-0 rounded-lg bg-slate-950 px-2 py-2 text-sm"
-            />
-          ))}
+          {columns.map((col, colIndex) =>
+            col.type === 'date' ? (
+              <DateField
+                key={col.key}
+                value={row.values[colIndex] ?? ''}
+                min={col.min}
+                max={col.max}
+                ariaLabel={`${col.label} ${rowIndex + 1}`}
+                onChange={(v) => setCell(rowIndex, colIndex, v)}
+              />
+            ) : (
+              <input
+                key={col.key}
+                type={col.type ?? 'text'}
+                inputMode={col.type === 'number' ? 'decimal' : undefined}
+                value={row.values[colIndex] ?? ''}
+                placeholder={col.placeholder}
+                aria-label={`${col.label} ${rowIndex + 1}`}
+                onChange={(e) => setCell(rowIndex, colIndex, e.target.value)}
+                className="min-w-0 rounded-lg bg-slate-950 px-2 py-2 text-sm"
+              />
+            ),
+          )}
           <button
             type="button"
             onClick={() => removeRow(rowIndex)}

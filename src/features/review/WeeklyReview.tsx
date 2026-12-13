@@ -6,7 +6,8 @@ import { saveNetWorth } from '../../core/db/days'
 import { getBenchmarkValues, setPrimaryBenchmark } from '../../core/db/benchmarks'
 import { getLatestHoldings, saveHoldingsSnapshot, weekStartOf } from '../../core/db/holdings'
 import type { MarketId } from '../../core/calendar/markets'
-import { clampDate, localDateString, netWorthDateWindow } from '../../core/domain/dates'
+import { clampDate, localDateString, netWorthDateWindow, shiftYear } from '../../core/domain/dates'
+import { DateField } from '../../components/DateField'
 import { GridEditor, type GridColumn } from './GridEditor'
 import { NetWorthLog } from '../ledger/NetWorthLog'
 
@@ -29,7 +30,7 @@ export function WeeklyReview({ now }: { now: Date }) {
         <h3 className="text-sm font-medium text-slate-200">{t('review.benchmark')}</h3>
         <p className="text-xs text-slate-500">{t('review.benchmarkHint')}</p>
         <BenchmarkPicker benchmarks={benchmarks} />
-        <BenchmarkGrid benchmarks={benchmarks} onNotice={setNotice} />
+        <BenchmarkGrid benchmarks={benchmarks} now={now} onNotice={setNotice} />
       </section>
 
       <HoldingsEditor accounts={accounts} weekStart={weekStart} onNotice={setNotice} />
@@ -64,27 +65,25 @@ function NetWorthBackfill({
       <h3 className="text-sm font-medium text-slate-200">{t('review.netWorth')}</h3>
       <p className="text-xs text-slate-500">{t('review.netWorthBackfillHint')}</p>
 
-      <label className="block">
+      <div className="block">
         <span className="text-xs text-slate-500">{t('review.date')}</span>
-        <input
-          type="date"
-          aria-label={t('review.date')}
+        <DateField
+          ariaLabel={t('review.date')}
           value={date}
           min={window.min}
           max={window.max}
-          onChange={(e) => {
+          className="mt-1"
+          onChange={(next) => {
             // An empty value can happen when the native picker is cleared;
             // keep the last valid date rather than rendering a blank input.
-            const next = e.target.value
             setDate(next ? clampDate(next, window) : window.max)
             setError(null)
           }}
-          className="mt-1 w-full rounded-lg bg-slate-950 px-3 py-2 text-sm"
         />
         <span className="mt-1 block text-[11px] text-slate-600">
           {window.min} — {window.max}
         </span>
-      </label>
+      </div>
 
       {date !== window.max && <p className="text-[11px] text-sky-400">{t('review.willBeBackfilled')}</p>}
 
@@ -170,7 +169,7 @@ function BenchmarkPicker({
 }
 
 const benchmarkColumns: GridColumn[] = [
-  { key: 'date', label: '日期', placeholder: 'YYYY-MM-DD', type: 'date', flex: 1.2 },
+  { key: 'date', label: '日期', type: 'date', flex: 1.3 },
   { key: 'close', label: '收盤', placeholder: '3450.12', type: 'number', flex: 1 },
 ]
 
@@ -180,14 +179,20 @@ const benchmarkColumns: GridColumn[] = [
  */
 function BenchmarkGrid({
   benchmarks,
+  now,
   onNotice,
 }: {
   benchmarks: { id: string; name: string }[]
+  now: Date
   onNotice: (s: string) => void
 }) {
   const { t } = useTranslation()
   const [benchmarkId, setBenchmarkId] = useState(benchmarks[0]?.id ?? '')
   const [rows, setRows] = useState<string[][]>([])
+  const today = localDateString(now)
+  const columns = benchmarkColumns.map((c) =>
+    c.type === 'date' ? { ...c, min: shiftYear(today, -5), max: today } : c,
+  )
 
   const existing = useLiveQuery(() => getBenchmarkValues(benchmarkId), [benchmarkId])
 
@@ -212,7 +217,7 @@ function BenchmarkGrid({
       </select>
 
       <GridEditor
-        columns={benchmarkColumns}
+        columns={columns}
         initial={rows}
         onChange={setRows}
         addLabel={t('review.addRow')}
