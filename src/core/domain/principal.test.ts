@@ -128,3 +128,36 @@ describe('isFlowDay and netDeposits', () => {
     expect(netDeposits(flows, 'd2')).toBe(-200)
   })
 })
+
+describe('flows on non-trading days (audit finding)', () => {
+  const dates = ['2026-12-11', '2026-12-14'] // Fri, Mon
+
+  it('a weekend deposit is attributed to the next trading day and neutralized', () => {
+    const twr = twrSeries(dates, [100000, 200000], [{ date: '2026-12-12', amount: 100000 }])
+    expect(twr[twr.length - 1].twr).toBeCloseTo(0, 10)
+  })
+
+  it('a weekend deposit does not inflate gains', () => {
+    const split = splitPrincipalAndGains(
+      dates,
+      [100000, 200000],
+      [{ date: '2026-12-12', amount: 100000 }],
+      100000,
+    )
+    expect(split[split.length - 1].gains).toBe(0)
+    expect(split[split.length - 1].principal).toBe(200000)
+  })
+
+  it('a flow dated before the calendar attaches to the first date', () => {
+    const twr = twrSeries(dates, [100000, 200000], [{ date: '2026-12-01', amount: 100000 }])
+    // First date becomes the base with the flow already folded in.
+    expect(twr[0].twr).toBe(0)
+  })
+
+  it('a flow after the last calendar date is dropped, not misapplied', () => {
+    const split = splitPrincipalAndGains(dates, [100000, 110000], [{ date: '2027-01-01', amount: 50000 }], 100000)
+    // The late flow must not appear in principal for these dates.
+    expect(split[split.length - 1].principal).toBe(100000)
+    expect(split[split.length - 1].gains).toBe(10000)
+  })
+})

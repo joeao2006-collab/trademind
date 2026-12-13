@@ -27,10 +27,10 @@ export function splitPrincipalAndGains(
   flows: CashFlow[],
   initialCapital: number,
 ): PrincipalPoint[] {
-  const flowByDate = new Map<string, number>()
-  for (const f of flows) {
-    flowByDate.set(f.date, (flowByDate.get(f.date) ?? 0) + f.amount)
-  }
+  // A flow may land on a weekend or holiday that is not on the trading
+  // calendar. It must still count, so we attribute each flow to the first
+  // calendar date on or after it rather than requiring an exact date match.
+  const flowByDate = bucketFlowsToCalendar(dates, flows)
 
   const out: PrincipalPoint[] = []
   let principal = initialCapital
@@ -48,6 +48,30 @@ export function splitPrincipalAndGains(
       gains: lastNetWorth - principal,
       netWorth: lastNetWorth,
     })
+  }
+  return out
+}
+
+/**
+ * Attribute each flow to the first calendar date on or after its own date.
+ * Flows dated before the calendar's first date are attached to the first date;
+ * flows after the last date are dropped (nothing to attribute them to).
+ */
+export function bucketFlowsToCalendar(
+  dates: string[],
+  flows: { date: string; amount: number }[],
+): Map<string, number> {
+  const out = new Map<string, number>()
+  if (dates.length === 0) return out
+
+  for (const f of flows) {
+    // First date >= f.date (dates is ascending).
+    let target = dates.find((d) => d >= f.date)
+    if (target === undefined) {
+      if (f.date > dates[dates.length - 1]) continue
+      target = dates[0]
+    }
+    out.set(target, (out.get(target) ?? 0) + f.amount)
   }
   return out
 }
@@ -90,10 +114,8 @@ export function twrSeries(
   netWorth: (number | null)[],
   flows: CashFlowLike[],
 ): TwrPoint[] {
-  const flowByDate = new Map<string, number>()
-  for (const f of flows) {
-    flowByDate.set(f.date, (flowByDate.get(f.date) ?? 0) + f.amount)
-  }
+  // Attribute flows on weekends/holidays to the next calendar date.
+  const flowByDate = bucketFlowsToCalendar(dates, flows)
 
   const out: TwrPoint[] = []
   let prev: number | null = null

@@ -262,3 +262,52 @@ describe('export / import edge cases', () => {
     expect((await importDatabase(database, doc)).error).toBe('missing-table')
   })
 })
+
+describe('migration: orphan events', () => {
+  it('creates a market-day for an event with no matching v1 day row', async () => {
+    const name = `legacy-orphan-${counter++}`
+    const v1 = new Dexie(name)
+    v1.version(1).stores({
+      profile: 'id',
+      accounts: 'id, market',
+      rules: 'id, order, active',
+      days: 'date, status, finalColor, isTradingDay',
+      events: 'id, date, market, kind, *tags',
+      tags: 'id, builtin',
+      netWorthEntries: '[accountId+date], accountId, date, source',
+      fxRates: 'date, pair',
+      cashFlows: 'id, accountId, date',
+      holdingsSnapshots: '[accountId+weekStart], accountId, weekStart',
+      benchmarks: 'id, market',
+      benchmarkValues: '[benchmarkId+date], benchmarkId, date',
+      marketCalendar: '[date+market], date, isTradingDay',
+      appMeta: 'key',
+    })
+    await v1.open()
+    // No `days` row for this date — only an event.
+    await v1.table('events').put({
+      id: 'orphan-1',
+      date: '2026-03-10',
+      market: 'CN',
+      kind: 'red',
+      tags: ['gate-failed', 'emotional'],
+      createdAt: '2026-03-10T12:00:00.000Z',
+    })
+    v1.close()
+
+    const up = new TradeMindDB(name)
+    await up.open()
+    try {
+      const days = await up.marketDays.toArray()
+      expect(days).toHaveLength(1)
+      expect(days[0]).toMatchObject({ market: 'CN', date: '2026-03-10', finalColor: 'red' })
+
+      const events = await up.events.toArray()
+      expect(events).toHaveLength(1)
+      expect(events[0].reasonCode).toBe('gate-failed')
+      expect(events[0].tags).toEqual(['emotional'])
+    } finally {
+      await up.delete()
+    }
+  })
+})

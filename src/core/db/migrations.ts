@@ -134,6 +134,61 @@ export async function migrateV1toV2(tx: Transaction): Promise<void> {
     }
   }
 
+  // Events whose date has no `days` row would become orphans: kept in `events`
+  // but with no market-day to attach to, so they never appear in the heatmap or
+  // attribution. Create a minimal market-day for each such date so the event
+  // stays visible and its color is preserved. This walks `legacyEvents`
+  // directly, because the `events` array above is only filled for dates that
+  // had a `days` row.
+  const covered = new Set(marketDays.map((d) => `${d.market}:${d.date}`))
+  const orphanEvents: Record<string, unknown>[] = []
+  for (const e of legacyEvents) {
+    const market = (e.market ?? 'US') as Market
+    const key = `${market}:${e.date}`
+    if (covered.has(key)) continue
+    const kind = e.kind
+    marketDays.push({
+      market,
+      date: e.date,
+      answered: true,
+      state: null,
+      autoColor: kind,
+      finalColor: kind,
+      overridden: false,
+      overrideReason: null,
+      directColor: null,
+      unexplained: false,
+      firstSubmittedAt: e.createdAt ?? null,
+      revisionCount: 0,
+      backfilled: true,
+      frozenAt: null,
+      note: null,
+      reflection: null,
+      submitDurationMs: null,
+      updatedAt: e.createdAt ?? new Date().toISOString(),
+      // @ts-expect-error extra field carried on migrated rows only
+      colorSource: 'migrated-orphan-event',
+    })
+    covered.add(key)
+    const rawTags = e.tags ?? []
+    orphanEvents.push({
+      id: e.id,
+      market,
+      date: e.date,
+      kind,
+      reasonCode: rawTags.find((t) => LEGACY_REASON_TAGS.has(t)) ?? null,
+      ruleId: null,
+      severity: e.severity ?? null,
+      tags: rawTags.filter((t) => !LEGACY_REASON_TAGS.has(t)),
+      description: e.description ?? null,
+      plannedIntent: e.plannedIntent ?? null,
+      gateResults: e.gateResults ?? null,
+      createdAt: e.createdAt ?? new Date().toISOString(),
+      colorSource: 'migrated-orphan-event',
+    })
+  }
+  events.push(...orphanEvents)
+
   if (marketDays.length > 0) await tx.table('marketDays').bulkPut(marketDays)
   if (events.length > 0) await tx.table('events').bulkPut(events)
 }
