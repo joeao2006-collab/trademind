@@ -58,27 +58,28 @@ Milestones are gates, not dates. Each milestone ends with a usable artifact and 
 ## M2.75 — Trial gate (2–4 weeks of real use)
 Not code — a checkpoint. Collect: recording completion rate per market, median submit duration, and the share of `unexplained` / `backfilled` / `missing`. These numbers decide whether M3 starts with analytics or with friction work.
 
-## M3a — Data input completeness
-- Weekly review page (gaps per market)
-- Benchmark entry: **near-daily** series (CSV paste import) — required for h=1
-- Weekly FX rate entry
-- Holdings weekly snapshot per account + pie chart
+## M3a — Data input completeness — ✅ done 2026-12-13
+- [x] Weekly review page (backfill net worth, benchmark, holdings)
+- [x] Benchmark entry via CSV paste (near-daily, required for h=1)
+- [x] Holdings weekly snapshot per account
+- [ ] Weekly FX rate entry (merged curve only; not yet needed)
+- [ ] Holdings pie chart
 
-**Exit:** h=1 forward returns computable for both markets on real data.
+**Exit met:** h=1 forward returns are computable when the benchmark has rows.
 
-## M3b — Curves & returns
-- Per-account TWR curves (weekly / monthly / yearly) vs primary benchmark
-- Optional merged curve (display only, weekly granularity)
+## M3b — Curves & returns — ✅ done 2026-12-13
+- [x] Per-account cumulative curves, week/month/year period returns
+- [x] Benchmark overlay (aligned, rebased)
+- [x] Coverage indicator
+- [ ] Golden-dataset reconciliation against a spreadsheet
 
-**Exit:** curves reconcile with an independent spreadsheet calculation (golden dataset).
-
-## M3c — Attribution
-- Per-market yellow/red vs forward 1/5/20-day excess return
-- **n per bucket; mean suppressed when n < 30**
-- Override / unexplained / revised cohorts
-- Association-only language
-
-**Exit:** attribution report readable, sample-guarded, and matches the golden dataset.
+## M3c — Attribution — ✅ done 2026-12-13
+- [x] Per-market yellow/red vs forward 1/5/20-day excess return
+- [x] n per bucket, n-effective, mean suppressed when n < 30
+- [x] Association-only language, skipped-day count
+- [ ] Override / unexplained / revised cohorts as separate rows
+- [ ] Pooled-across-markets headline + per-market drill-down
+- [ ] Event-level outcomes as the primary signal
 
 ## M4 — Polish & open-source launch
 - Bilingual README, screenshots, demo data

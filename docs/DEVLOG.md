@@ -14,6 +14,38 @@ Template:
 
 ---
 
+## 2026-12-13 (i) — M3 implemented: curves, attribution, weekly review
+
+**Done (M3a/b/c in one pass):**
+- **Weekly review page**: backfill net worth (last 7 days), choose the primary
+  benchmark per market, paste benchmark CSV (`date,close[,changePct]`), record
+  weekly holdings (`name, weight%`; the remainder is cash).
+- **Series layer** (`core/domain/series.ts`): ISO week / month / year keys,
+  period returns, cumulative series, benchmark-aligned cumulative series,
+  coverage ratio. Nulls are preserved, never interpolated.
+- **Analytics page**: per-market account curve, optional benchmark overlay,
+  period table, coverage %, and an attribution table (n, n-effective, median)
+  with means suppressed below the minimum sample size and an explicit
+  "association, not causation" note.
+- **buildMarketAnalytics**: projects account, benchmark and day colors onto the
+  market's own trading calendar with `denseSeries`.
+
+**Bugs found and fixed during the build:**
+- `buildMarketAnalytics` did not filter `marketDays` by market, so a US record
+  could color the CN attribution series. Caught by a test; now filtered
+  defensively.
+- jsdom has no `ResizeObserver`, which Recharts needs; added `src/test-setup.ts`.
+
+**Design notes:**
+- Attribution still reports per market only; the pooled-across-markets headline
+  and event-level outcomes remain deferred (see (h)).
+- Benchmark data is pasted, not fetched; h=1 needs near-daily rows, and the UI
+  states that a missing benchmark disables attribution rather than faking it.
+
+**Tests:** 235 passing.
+
+**Next:** founder's one-shot bug review after using M3.
+
 ## 2026-12-13 (h) — M2.5 implemented: per-market model
 
 **Done:**
