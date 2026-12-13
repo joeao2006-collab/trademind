@@ -23,12 +23,18 @@ The hardest part of trading is not knowing what to do. It is doing it. TradeMind
 
 ## Status
 
-**M1 and M2 built; M2.5 (per-market redesign) designed and next.** The docs in `docs/` describe the per-market model that the code does not yet implement. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+**First release (v0.1.0).** Per-market tracking, the daily questionnaire, the
+365-day heatmap, weekly review (net worth, benchmarks, holdings), return curves
+and sample-guarded attribution are implemented. 379 tests pass. See
+[`docs/ROADMAP.md`](docs/ROADMAP.md) for what is next.
 
 ```bash
 npm ci
 npm run dev
 ```
+
+Data lives only in your browser (IndexedDB). Export a JSON backup from the
+Settings tab; importing snapshots your current data first.
 
 ## Documents
 
@@ -71,12 +77,14 @@ MIT — see [`LICENSE`](LICENSE).
 
 ## 狀態
 
-**M1、M2 已完成；M2.5（分市場重構）已設計、下一步實作。** `docs/` 描述的是分市場模型，程式碼尚未跟上。見 [`docs/ROADMAP.md`](docs/ROADMAP.md)。
+**初版（v0.1.0）。** 分市場追蹤、每日問卷、365 天熱力圖、週檢視（淨值、基準、持倉）、收益曲線與樣本把關的歸因分析皆已完成，379 個測試通過。後續規劃見 [`docs/ROADMAP.md`](docs/ROADMAP.md)。
 
 ```bash
 npm ci
 npm run dev
 ```
+
+資料只存在瀏覽器（IndexedDB）。請到「設定」分頁匯出 JSON 備份；匯入前會自動先備份目前資料。
 
 ## 授權
 
