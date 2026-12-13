@@ -3,6 +3,11 @@
 - **Status:** Draft v0.2
 - **Last updated:** 2026-12-13
 
+## 0. Version control
+
+The repo is a Git repository. Work in small commits; each milestone is tagged.
+See [`VERSIONING.md`](VERSIONING.md) for rollback procedures and the baseline tag.
+
 ## 1. Branching
 
 Trunk-based with short-lived branches.
