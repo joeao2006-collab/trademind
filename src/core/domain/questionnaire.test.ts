@@ -26,8 +26,33 @@ describe('deriveQuestionnaireOutcome — required answers', () => {
     expect(deriveQuestionnaireOutcome(answers({}), rules, 'US')).toBeNull()
   })
 
-  it('returns null until state is answered', () => {
+  it('returns null on a no-trade day until state is answered', () => {
     expect(deriveQuestionnaireOutcome(answers({ traded: false }), rules, 'US')).toBeNull()
+  })
+
+  it('does NOT require state on a trade day (trading implies holding)', () => {
+    const out = deriveQuestionnaireOutcome(
+      answers({ traded: true, state: null, wrotePlan: true, gateValues: { vix: true, vol: true }, sizeOk: true }),
+      rules,
+      'US',
+    )
+    expect(out).toEqual({ color: 'green', events: [] })
+  })
+
+  it('a trade day uses holding-scoped constraints even if state is null', () => {
+    const out = deriveQuestionnaireOutcome(
+      answers({
+        traded: true,
+        state: null,
+        wrotePlan: true,
+        gateValues: { vix: true, vol: true },
+        constraintViolations: { stop: true },
+        sizeOk: true,
+      }),
+      rules,
+      'US',
+    )
+    expect(out?.color).toBe('red')
   })
 })
 

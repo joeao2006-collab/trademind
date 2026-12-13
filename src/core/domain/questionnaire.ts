@@ -5,7 +5,10 @@ export type PositionState = 'flat' | 'holding'
 /** Answers collected by the ordered questionnaire (QUESTIONNAIRE.md §3). */
 export interface QuestionnaireAnswers {
   traded: boolean | null
-  /** Asked every day, regardless of trading. */
+  /**
+   * Asked only on a no-trade day: are you flat or holding? On a trade day the
+   * state is implicitly `holding` and the question is skipped.
+   */
   state: PositionState | null
   /** Only asked when `traded === false`. */
   urge: 'none' | 'held' | 'cancelled' | null
@@ -68,15 +71,19 @@ export function deriveQuestionnaireOutcome(
   rules: Pick<Rule, 'id' | 'type' | 'market' | 'when'>[],
   market: string,
 ): QuestionnaireOutcome | null {
-  if (answers.traded === null || answers.state === null) return null
+  if (answers.traded === null) return null
+  // The flat/holding question is only meaningful on a no-trade day. If you
+  // traded, you were holding, so we never ask it.
+  if (!answers.traded && answers.state === null) return null
 
   const events: SuggestedEvent[] = []
 
-  // Constraints apply to both traded and non-traded days, filtered by state.
+  // Constraints are filtered by state. A trade day is implicitly `holding`.
+  const state: PositionState = answers.traded ? 'holding' : (answers.state as PositionState)
   const constraints = rules.filter((r) => {
     if (r.type !== 'continuous') return false
     const when = r.when ?? 'always'
-    return when === 'always' || when === answers.state
+    return when === 'always' || when === state
   })
   for (const rule of constraints) {
     if (answers.constraintViolations[rule.id] === true) {

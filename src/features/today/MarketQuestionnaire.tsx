@@ -78,7 +78,8 @@ export function MarketQuestionnaire({
           text={t('questionnaire.q1')}
           options={[
             { label: t('questionnaire.no'), onClick: () => { patch({ traded: false }); setStep('state') } },
-            { label: t('questionnaire.yes'), onClick: () => { patch({ traded: true }); setStep('state') } },
+            // Trading implies holding: never ask flat/holding on a trade day.
+            { label: t('questionnaire.yes'), onClick: () => { patch({ traded: true, state: 'holding' }); setStep('plan') } },
           ]}
         />
       )}
@@ -87,8 +88,8 @@ export function MarketQuestionnaire({
         <Question
           text={t('questionnaire.qState')}
           options={[
-            { label: t('questionnaire.flat'), onClick: () => { patch({ state: 'flat' }); setStep(answers.traded ? 'plan' : 'urge') } },
-            { label: t('questionnaire.holding'), onClick: () => { patch({ state: 'holding' }); setStep(answers.traded ? 'plan' : 'urge') } },
+            { label: t('questionnaire.flat'), onClick: () => { patch({ state: 'flat' }); setStep('urge') } },
+            { label: t('questionnaire.holding'), onClick: () => { patch({ state: 'holding' }); setStep('urge') } },
           ]}
         />
       )}
@@ -195,9 +196,10 @@ export function MarketQuestionnaire({
 function stepList(answers: QuestionnaireAnswers, gateCount: number, _constraintCount: number): Step[] {
   if (answers.traded === null) return ['traded', 'state']
   if (answers.traded === false) return ['traded', 'state', 'urge', 'constraints', 'review']
+  // Trade day: state is implicit (holding), so it is not a step.
   return gateCount > 0
-    ? ['traded', 'state', 'plan', 'gates', 'constraints', 'review']
-    : ['traded', 'state', 'plan', 'constraints', 'review']
+    ? ['traded', 'plan', 'gates', 'constraints', 'review']
+    : ['traded', 'plan', 'constraints', 'review']
 }
 
 function ConstraintsStep({
