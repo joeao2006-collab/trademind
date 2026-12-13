@@ -31,6 +31,12 @@ export interface Rule {
   type: 'gate' | 'continuous'
   /** Gates only. `any` means asked for every market. */
   market: Market | 'any'
+  /**
+   * Continuous only: which position state the constraint applies to.
+   * A `holding` constraint is not asked on a flat day (a flat day cannot
+   * breach a stop-loss). Defaults to `always`.
+   */
+  when?: 'holding' | 'flat' | 'always'
   /** Gates only. Continuous constraints have no check. */
   check?: GateCheck
   templateId?: string
@@ -100,8 +106,12 @@ export interface AlignedPoint {
 
 export interface BucketStats {
   n: number
-  mean: number
-  median: number
+  /** Effective independent sample size for overlapping windows (≈ n / h). */
+  nEff: number
+  /** Null when n is below the minimum; only the count is then shown. */
+  mean: number | null
+  median: number | null
+  suppressed: boolean
 }
 
 export type ColorBuckets = Partial<Record<DayColor, BucketStats>>

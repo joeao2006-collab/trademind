@@ -10,9 +10,15 @@ import type {
 export const HORIZONS = [1, 5, 20] as const
 export type Horizon = (typeof HORIZONS)[number]
 
+/** Minimum raw observations before a bucket may show a mean at all. */
+export const MIN_SAMPLE_N = 30
+
 /**
- * Forward return over `h` positions in an aligned series.
- * Returns null when there are not enough points ahead.
+ * Forward return over `h` **positions** in a dense series.
+ *
+ * This is only correct when `values` contains exactly one entry per trading day
+ * (see `denseSeries`). It is exposed for tests and for callers that already have
+ * a dense series; prefer `forwardExcessOnCalendar` for real data.
  */
 export function forwardReturn(values: number[], index: number, h: number): number | null {
   if (index < 0 || index >= values.length) return null
@@ -25,10 +31,48 @@ export function forwardReturn(values: number[], index: number, h: number): numbe
 }
 
 /**
- * Forward excess return of an account over its benchmark for a horizon.
- * Both sides are measured over the same h aligned trading days, so a market's
- * own calendar decides which days are counted.
+ * Build a dense series over `tradingDates`, filling `null` on any date the
+ * source does not cover. This is what makes "h trading days" true even when the
+ * account or benchmark has gaps. Values are **never** forward-filled: a missing
+ * day is `null`, and any horizon that touches a `null` is not computable.
  */
+export function denseSeries(
+  tradingDates: string[],
+  points: { date: string; value: number }[],
+): (number | null)[] {
+  const byDate = new Map(points.map((p) => [p.date, p.value]))
+  return tradingDates.map((d) => {
+    const v = byDate.get(d)
+    return v === undefined || !Number.isFinite(v) ? null : v
+  })
+}
+
+/**
+ * Forward excess return of an account over its benchmark, measured over exactly
+ * `h` **trading days** on the supplied calendar.
+ *
+ * Returns null when either endpoint (or the start) is missing on the calendar,
+ * so a sparse benchmark can never silently produce a "1-day" return that is
+ * really a week.
+ */
+export function forwardExcessOnCalendar(
+  account: (number | null)[],
+  benchmark: (number | null)[],
+  index: number,
+  h: number,
+): number | null {
+  const future = index + h
+  if (index < 0 || future >= account.length || future >= benchmark.length) return null
+  const a0 = account[index]
+  const a1 = account[future]
+  const b0 = benchmark[index]
+  const b1 = benchmark[future]
+  if (a0 === null || a1 === null || b0 === null || b1 === null) return null
+  if (a0 === 0 || b0 === 0) return null
+  return a1 / a0 - b1 / b0
+}
+
+/** Backward-compatible wrapper for callers that already hold dense arrays. */
 export function forwardExcess(
   account: number[],
   benchmark: number[],
@@ -53,36 +97,73 @@ export function median(values: number[]): number {
   return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid]
 }
 
+/**
+ * Effective sample size for overlapping windows.
+ *
+ * Adjacent h-day windows share h-1 days, so n raw observations contain roughly
+ * n / h independent ones. Reporting the raw n as if it were independent is the
+ * most common way a small-sample attribution lies.
+ */
+export function effectiveSampleSize(n: number, h: number): number {
+  if (n <= 0) return 0
+  return Math.max(1, Math.floor(n / Math.max(1, h)))
+}
+
+export interface BucketStats {
+  n: number
+  nEff: number
+  mean: number | null
+  median: number | null
+  /** True when n is too small to show a mean; only the count is shown. */
+  suppressed: boolean
+}
+
 export interface AttributionInput {
-  /** Dates in ascending order. */
-  dates: string[]
-  account: number[]
-  benchmark: number[]
-  /** Final color per date, aligned with `dates`; null for days with no color. */
+  /** Dense trading-day calendar for one market. */
+  tradingDates: string[]
+  account: (number | null)[]
+  benchmark: (number | null)[]
+  /** Final color per trading date; null when the day has no color. */
   colors: (DayColor | null)[]
   horizon: Horizon
+  minSampleN?: number
 }
 
 export interface AttributionResult {
   horizon: Horizon
-  buckets: ColorBuckets
-  /** Number of days that could not be measured (insufficient future data). */
+  buckets: Partial<Record<DayColor, BucketStats>>
+  /** Days with a color but not enough future data / missing prices. */
   skipped: number
+  minSampleN: number
+}
+
+function bucketStats(values: number[], h: number, minSampleN: number): BucketStats {
+  const n = values.length
+  const nEff = effectiveSampleSize(n, h)
+  const suppressed = n < minSampleN
+  return {
+    n,
+    nEff,
+    mean: suppressed ? null : mean(values),
+    median: suppressed ? null : median(values),
+    suppressed,
+  }
 }
 
 /**
- * Bucket forward excess returns by day color. Only days that have a color and
- * enough future data are included. This is association, not causation, and the
- * UI must say so.
+ * Bucket forward excess returns by day color, on a trading-day calendar.
+ * A bucket's mean is suppressed when n < minSampleN. This is association, not
+ * causation, and the UI must say so.
  */
 export function aggregateAttribution(input: AttributionInput): AttributionResult {
+  const minSampleN = input.minSampleN ?? MIN_SAMPLE_N
   const byColor: Record<DayColor, number[]> = { green: [], yellow: [], red: [] }
   let skipped = 0
 
-  for (let i = 0; i < input.dates.length; i++) {
+  for (let i = 0; i < input.tradingDates.length; i++) {
     const color = input.colors[i]
     if (!color) continue
-    const excess = forwardExcess(input.account, input.benchmark, i, input.horizon)
+    const excess = forwardExcessOnCalendar(input.account, input.benchmark, i, input.horizon)
     if (excess === null) {
       skipped++
       continue
@@ -90,21 +171,18 @@ export function aggregateAttribution(input: AttributionInput): AttributionResult
     byColor[color].push(excess)
   }
 
-  const buckets: ColorBuckets = {}
+  const buckets: Partial<Record<DayColor, BucketStats>> = {}
   for (const color of ['green', 'yellow', 'red'] as DayColor[]) {
     const values = byColor[color]
     if (values.length === 0) continue
-    buckets[color] = { n: values.length, mean: mean(values), median: median(values) }
+    buckets[color] = bucketStats(values, input.horizon, minSampleN)
   }
 
-  return { horizon: input.horizon, buckets, skipped }
+  return { horizon: input.horizon, buckets, skipped, minSampleN }
 }
 
 /** Align an account series and a benchmark series on common dates. */
-export function alignSeries(
-  account: MoneyPoint[],
-  benchmark: BenchmarkPoint[],
-): AlignedPoint[] {
+export function alignSeries(account: MoneyPoint[], benchmark: BenchmarkPoint[]): AlignedPoint[] {
   const bench = new Map(benchmark.map((b) => [b.date, b.close]))
   return account
     .filter((a) => bench.has(a.date))

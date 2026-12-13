@@ -1,15 +1,23 @@
 import type { DayColor, Rule } from './types'
 
+export type PositionState = 'flat' | 'holding'
+
 /** Answers collected by the ordered questionnaire (QUESTIONNAIRE.md §3). */
 export interface QuestionnaireAnswers {
   traded: boolean | null
+  /** Asked every day, regardless of trading. */
+  state: PositionState | null
   /** Only asked when `traded === false`. */
   urge: 'none' | 'held' | 'cancelled' | null
   /** Only asked when `traded === true`. */
   wrotePlan: boolean | null
   /** gate ruleId → true when the condition held at the time of the trade. */
   gateValues: Record<string, boolean>
-  /** continuous ruleId → true when the user violated it. */
+  /**
+   * continuous ruleId → true when the constraint was violated today.
+   * Asked in BOTH traded and non-traded days, filtered by `when` vs `state`,
+   * so a passive violation (holding a position that broke a rule) is recorded.
+   */
   constraintViolations: Record<string, boolean>
   /** Only asked when `traded === true`. */
   sizeOk: boolean | null
@@ -17,6 +25,7 @@ export interface QuestionnaireAnswers {
 
 export const EMPTY_ANSWERS: QuestionnaireAnswers = {
   traded: null,
+  state: null,
   urge: null,
   wrotePlan: null,
   gateValues: {},
@@ -24,9 +33,17 @@ export const EMPTY_ANSWERS: QuestionnaireAnswers = {
   sizeOk: null,
 }
 
+export type ReasonCode =
+  | 'urge-held'
+  | 'urge-cancelled'
+  | 'unplanned'
+  | 'gate-failed'
+  | 'constraint-violated'
+  | 'size-violated'
+
 export interface SuggestedEvent {
   kind: 'yellow' | 'red'
-  reason: 'urge-held' | 'urge-cancelled' | 'unplanned' | 'gate-failed' | 'constraint-violated' | 'size-violated'
+  reason: ReasonCode
   ruleId?: string
 }
 
@@ -36,64 +53,67 @@ export interface QuestionnaireOutcome {
 }
 
 /**
- * Derive the color and the events implied by a completed questionnaire.
+ * Derive the color and events implied by a completed questionnaire.
  *
- * The questionnaire never asks "did you follow your system?" as a single
- * question: entry gates are answered one by one, so a failure is surfaced
- * rather than summarized away.
+ * Design rules:
+ *  - The state (flat/holding) is always asked; it decides which continuous
+ *    constraints apply.
+ *  - Continuous constraints are evaluated on **every** day, not only trade days.
+ *    A flat day cannot breach a stop-loss, but a holding day with no trade can
+ *    still be a passive violation — that must turn the day red.
+ *  - Gates are a positive claim; an unchecked gate is a failure.
  */
 export function deriveQuestionnaireOutcome(
   answers: QuestionnaireAnswers,
-  rules: Pick<Rule, 'id' | 'type' | 'market'>[],
+  rules: Pick<Rule, 'id' | 'type' | 'market' | 'when'>[],
   market: string,
 ): QuestionnaireOutcome | null {
-  if (answers.traded === null) return null
-
-  if (!answers.traded) {
-    if (answers.urge === null) return null
-    if (answers.urge === 'none') return { color: 'green', events: [] }
-    return {
-      color: 'yellow',
-      events: [
-        {
-          kind: 'yellow',
-          reason: answers.urge === 'held' ? 'urge-held' : 'urge-cancelled',
-        },
-      ],
-    }
-  }
-
-  if (answers.wrotePlan === null) return null
+  if (answers.traded === null || answers.state === null) return null
 
   const events: SuggestedEvent[] = []
 
-  if (!answers.wrotePlan) {
-    events.push({ kind: 'red', reason: 'unplanned' })
-  }
-
-  for (const rule of rules) {
-    if (rule.type !== 'gate') continue
-    if (rule.market !== 'any' && rule.market !== market) continue
-    // A gate is a positive claim ("this was true when I entered"). An unchecked
-    // box means the claim was not made, so it counts as failed — otherwise
-    // skipping the whole gate step would produce a green day.
-    if (answers.gateValues[rule.id] !== true) {
-      events.push({ kind: 'red', reason: 'gate-failed', ruleId: rule.id })
-    }
-  }
-
-  for (const rule of rules) {
-    if (rule.type !== 'continuous') continue
+  // Constraints apply to both traded and non-traded days, filtered by state.
+  const constraints = rules.filter((r) => {
+    if (r.type !== 'continuous') return false
+    const when = r.when ?? 'always'
+    return when === 'always' || when === answers.state
+  })
+  for (const rule of constraints) {
     if (answers.constraintViolations[rule.id] === true) {
       events.push({ kind: 'red', reason: 'constraint-violated', ruleId: rule.id })
     }
   }
 
-  if (answers.sizeOk === false) {
-    events.push({ kind: 'red', reason: 'size-violated' })
+  if (!answers.traded) {
+    if (answers.urge === null) return null
+    if (answers.urge !== 'none') {
+      events.push({
+        kind: 'yellow',
+        reason: answers.urge === 'held' ? 'urge-held' : 'urge-cancelled',
+      })
+    }
+  } else {
+    if (answers.wrotePlan === null) return null
+    if (!answers.wrotePlan) {
+      events.push({ kind: 'red', reason: 'unplanned' })
+    }
+    for (const rule of rules) {
+      if (rule.type !== 'gate') continue
+      if (rule.market !== 'any' && rule.market !== market) continue
+      if (answers.gateValues[rule.id] !== true) {
+        events.push({ kind: 'red', reason: 'gate-failed', ruleId: rule.id })
+      }
+    }
+    if (answers.sizeOk === false) {
+      events.push({ kind: 'red', reason: 'size-violated' })
+    }
   }
 
-  const color: DayColor = events.some((e) => e.kind === 'red') ? 'red' : 'green'
+  const color: DayColor = events.some((e) => e.kind === 'red')
+    ? 'red'
+    : events.some((e) => e.kind === 'yellow')
+      ? 'yellow'
+      : 'green'
   return { color, events }
 }
 
@@ -107,4 +127,18 @@ export function rulesForMarket(
     gates: active.filter((r) => r.type === 'gate' && (r.market === 'any' || r.market === market)),
     constraints: active.filter((r) => r.type === 'continuous'),
   }
+}
+
+/**
+ * Continuous constraints applicable to a position state.
+ * A constraint with `when: 'holding'` is not asked on a flat day, and vice
+ * versa. `always` (the default) is asked in both states.
+ */
+export function constraintsForState(rules: Rule[], state: PositionState | null): Rule[] {
+  if (state === null) return []
+  const constraints = rulesForMarket(rules, 'any').constraints
+  return constraints.filter((r) => {
+    const when = r.when ?? 'always'
+    return when === 'always' || when === state
+  })
 }

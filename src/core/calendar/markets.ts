@@ -128,7 +128,10 @@ export function zonedWallTimeToInstant(
   return new Date(ts)
 }
 
-export function addDaysToParts(p: ZonedParts, delta: number): { year: number; month: number; day: number } {
+export function addDaysToParts(
+  p: { year: number; month: number; day: number },
+  delta: number,
+): { year: number; month: number; day: number } {
   const d = new Date(Date.UTC(p.year, p.month - 1, p.day))
   d.setUTCDate(d.getUTCDate() + delta)
   return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() }

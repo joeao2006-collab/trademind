@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   aggregateAttribution,
   alignSeries,
-  forwardExcess,
+  denseSeries,
+  effectiveSampleSize,
+  forwardExcessOnCalendar,
   forwardReturn,
   mean,
   median,
@@ -27,15 +29,64 @@ describe('forwardReturn', () => {
   })
 })
 
-describe('forwardExcess', () => {
-  it('subtracts the benchmark return', () => {
-    const account = [100, 110]
-    const bench = [100, 105]
-    expect(forwardExcess(account, bench, 0, 1)).toBeCloseTo(0.05, 10)
+describe('denseSeries', () => {
+  const calendar = ['d1', 'd2', 'd3', 'd4']
+
+  it('fills gaps with null instead of forward-filling', () => {
+    const dense = denseSeries(calendar, [
+      { date: 'd1', value: 100 },
+      { date: 'd3', value: 110 },
+    ])
+    expect(dense).toEqual([100, null, 110, null])
   })
 
-  it('returns null when either side is missing', () => {
-    expect(forwardExcess([100, 110], [100], 0, 1)).toBeNull()
+  it('orders by the calendar, not the input', () => {
+    const dense = denseSeries(calendar, [
+      { date: 'd4', value: 4 },
+      { date: 'd1', value: 1 },
+    ])
+    expect(dense).toEqual([1, null, null, 4])
+  })
+})
+
+describe('forwardExcessOnCalendar — the STAT-1 fix', () => {
+  const calendar = ['d1', 'd2', 'd3', 'd4', 'd5', 'd6']
+
+  it('measures h on the trading-day calendar', () => {
+    const account = [100, 105, 110, 115, 120, 125]
+    const bench = [100, 100, 100, 100, 100, 100]
+    expect(forwardExcessOnCalendar(account, bench, 0, 1)).toBeCloseTo(0.05, 10)
+    expect(forwardExcessOnCalendar(account, bench, 0, 5)).toBeCloseTo(0.25, 10)
+  })
+
+  it('returns null when a price is missing on the calendar', () => {
+    const account = [100, null, 110, 115, 120, 125]
+    const bench = [100, 100, 100, 100, 100, 100]
+    // h=1 from d1 lands on d2, which is missing → not computable, never 0.
+    expect(forwardExcessOnCalendar(account, bench, 0, 1)).toBeNull()
+    // h=2 from d1 lands on d3, which exists.
+    expect(forwardExcessOnCalendar(account, bench, 0, 2)).not.toBeNull()
+  })
+
+  it('never turns a sparse (weekly) benchmark into a 1-day return', () => {
+    // Benchmark only on d1 and d6 (weekly-ish). h=1 must be null, not a week.
+    const account = [100, 101, 102, 103, 104, 105]
+    const bench = [100, null, null, null, null, 100]
+    expect(forwardExcessOnCalendar(account, bench, 0, 1)).toBeNull()
+    expect(forwardExcessOnCalendar(account, bench, 0, 5)).not.toBeNull()
+  })
+})
+
+describe('effectiveSampleSize', () => {
+  it('divides overlapping windows by the horizon', () => {
+    expect(effectiveSampleSize(30, 1)).toBe(30)
+    expect(effectiveSampleSize(30, 5)).toBe(6)
+    expect(effectiveSampleSize(30, 20)).toBe(1)
+  })
+
+  it('never reports zero for a positive n', () => {
+    expect(effectiveSampleSize(1, 20)).toBe(1)
+    expect(effectiveSampleSize(0, 5)).toBe(0)
   })
 })
 
@@ -56,51 +107,69 @@ describe('mean and median', () => {
 })
 
 describe('aggregateAttribution', () => {
-  const dates = ['d1', 'd2', 'd3', 'd4', 'd5']
-  // account grows on d1/d2 (green) and falls on d3 (red)
-  const account = [100, 105, 110, 90, 95]
-  const benchmark = [100, 100, 100, 100, 100]
-  const colors: (DayColor | null)[] = ['green', 'green', 'red', null, 'yellow']
+  const calendar = ['d1', 'd2', 'd3', 'd4', 'd5', 'd6']
+  const account = [100, 105, 110, 90, 95, 96]
+  const bench = [100, 100, 100, 100, 100, 100]
+  const colors: (DayColor | null)[] = ['green', 'green', 'red', 'yellow', null, null]
 
-  it('buckets by color with a horizon of 1', () => {
-    const result = aggregateAttribution({ dates, account, benchmark, colors, horizon: 1 })
-    expect(result.buckets.green?.n).toBe(2)
-    expect(result.buckets.red?.n).toBe(1)
-    // d5 is yellow but has no forward data → skipped
-    expect(result.buckets.yellow).toBeUndefined()
-    expect(result.skipped).toBe(1)
+  it('buckets by color and reports counts', () => {
+    const r = aggregateAttribution({ tradingDates: calendar, account, benchmark: bench, colors, horizon: 1 })
+    expect(r.buckets.green?.n).toBe(2)
+    expect(r.buckets.red?.n).toBe(1)
+    expect(r.buckets.yellow?.n).toBe(1)
   })
 
-  it('computes the mean excess return per bucket', () => {
-    const result = aggregateAttribution({ dates, account, benchmark, colors, horizon: 1 })
-    // green: d1 → (105-100)/100 = 0.05; d2 → (110-105)/105 ≈ 0.047619
-    expect(result.buckets.green?.mean).toBeCloseTo((0.05 + 0.0476190476) / 2, 6)
-    // red: d3 → (90-110)/110 ≈ -0.181818
-    expect(result.buckets.red?.mean).toBeCloseTo(-0.1818181818, 6)
+  it('suppresses the mean below the minimum sample size', () => {
+    const r = aggregateAttribution({ tradingDates: calendar, account, benchmark: bench, colors, horizon: 1 })
+    // Default min is 30, so every bucket is suppressed but still counted.
+    expect(r.buckets.green?.suppressed).toBe(true)
+    expect(r.buckets.green?.mean).toBeNull()
+    expect(r.buckets.green?.n).toBe(2)
   })
 
-  it('skips null-colored days', () => {
-    const result = aggregateAttribution({
-      dates,
+  it('shows the mean once the sample is large enough', () => {
+    const r = aggregateAttribution({
+      tradingDates: calendar,
       account,
-      benchmark,
-      colors: [null, null, null, null, null],
+      benchmark: bench,
+      colors,
+      horizon: 1,
+      minSampleN: 2,
+    })
+    expect(r.buckets.green?.suppressed).toBe(false)
+    // green: d1 → (105-100)/100 = 0.05; d2 → (110-105)/105 ≈ 0.047619
+    expect(r.buckets.green?.mean).toBeCloseTo((0.05 + 0.0476190476) / 2, 6)
+  })
+
+  it('reports nEff smaller than n for long horizons', () => {
+    const r = aggregateAttribution({
+      tradingDates: calendar,
+      account,
+      benchmark: bench,
+      colors,
+      horizon: 5,
+      minSampleN: 1,
+    })
+    const green = r.buckets.green
+    if (green) expect(green.nEff).toBeLessThanOrEqual(green.n)
+  })
+
+  it('counts skipped days that cannot be measured', () => {
+    const r = aggregateAttribution({ tradingDates: calendar, account, benchmark: bench, colors, horizon: 20 })
+    expect(r.skipped).toBe(4)
+    expect(r.buckets.green).toBeUndefined()
+  })
+
+  it('skips null-colored days entirely', () => {
+    const r = aggregateAttribution({
+      tradingDates: calendar,
+      account,
+      benchmark: bench,
+      colors: [null, null, null, null, null, null],
       horizon: 1,
     })
-    expect(result.buckets).toEqual({})
-    expect(result.skipped).toBe(0)
-  })
-
-  it('reports insufficient data honestly', () => {
-    const result = aggregateAttribution({
-      dates: ['d1'],
-      account: [100],
-      benchmark: [100],
-      colors: ['red'],
-      horizon: 20,
-    })
-    expect(result.buckets.red).toBeUndefined()
-    expect(result.skipped).toBe(1)
+    expect(r.buckets).toEqual({})
+    expect(r.skipped).toBe(0)
   })
 })
 

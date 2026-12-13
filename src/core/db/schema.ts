@@ -1,9 +1,10 @@
 import type { DayColor, GateCheck, Market, Rule } from '../domain/types'
 
 /**
- * Persisted row shapes. These mirror `DATA_MODEL.md` but flatten embedded
- * arrays where Dexie indexes them (e.g. `marketsOpen` is kept as an array but
- * not indexed; `tags` is multi-entry indexed).
+ * Persisted row shapes (schema v2 — per-market model).
+ *
+ * Source-of-truth data only. Trading-day status, colors, streaks, and merged
+ * series are derived on read and never stored.
  */
 
 export interface ProfileRow {
@@ -11,9 +12,12 @@ export interface ProfileRow {
   displayName: string | null
   displayCurrency: 'CNY'
   inceptionDate: string
-  dayBoundaryHour: number
   locale: 'zh-Hant' | 'en'
   weekStartsOn: 0 | 1
+  /** Hours after a market close beyond which a record counts as backfilled. */
+  backfillGraceHours: number
+  /** Hours after a market close beyond which the record is frozen. */
+  freezeAfterHours: number
 }
 
 export interface AccountRow {
@@ -29,31 +33,51 @@ export interface RuleRow extends Rule {
   createdAt: string
 }
 
-export interface DayRow {
+/** One row per market-day. `[market + date]` is the key. */
+export interface MarketDayRow {
+  market: Market
+  /** The exchange trading date. */
   date: string
-  isTradingDay: boolean
-  marketsOpen: Market[]
-  status: 'preTracking' | 'missing' | 'recorded' | 'nonTrading'
+  answered: boolean
+  state: 'flat' | 'holding' | null
   autoColor: DayColor | null
   finalColor: DayColor | null
   overridden: boolean
   overrideReason: string | null
   directColor: DayColor | null
   unexplained: boolean
-  lockedAt: string | null
-  lateEntry: boolean
+  /** Immutable marker of the first submission (the analysis record). */
+  firstSubmittedAt: string | null
+  revisionCount: number
   backfilled: boolean
+  frozenAt: string | null
   note: string | null
   reflection: string | null
+  submitDurationMs: number | null
   updatedAt: string
+}
+
+/** Append-only edit history. Never destructive. */
+export interface RevisionRow {
+  id: string
+  market: Market
+  date: string
+  at: string
+  before: Record<string, unknown>
+  after: Record<string, unknown>
+  reason: string | null
 }
 
 export interface EventRow {
   id: string
-  date: string
   market: Market
+  date: string
   kind: 'yellow' | 'red'
+  /** System reason; never mixed with user tags. */
+  reasonCode: string | null
+  ruleId: string | null
   severity: number | null
+  /** User tags only. */
   tags: string[]
   description: string | null
   plannedIntent: string | null
@@ -89,6 +113,7 @@ export interface CashFlowRow {
   accountId: string
   date: string
   amount: number
+  transferGroupId: string | null
   note: string | null
 }
 
@@ -107,6 +132,8 @@ export interface BenchmarkRow {
   currency: string
   market: Market
   primaryFor: Market | null
+  /** Price vs total-return index; declared because it biases excess return. */
+  kind: 'price' | 'totalReturn'
 }
 
 export interface BenchmarkValueRow {
@@ -116,16 +143,9 @@ export interface BenchmarkValueRow {
   changePct: number | null
 }
 
-export interface MarketCalendarRow {
-  date: string
-  isTradingDay: boolean
-  market: Market
-}
-
 export interface AppMetaRow {
   key: string
   value: unknown
 }
 
-/** Convenience: the shape of a gate rule for template seeding. */
 export type { GateCheck }

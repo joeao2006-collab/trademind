@@ -8,8 +8,6 @@ import {
   type MarketId,
 } from './markets'
 
-/** All weekdays trade; used to isolate the session logic from holiday data. */
-const alwaysOpen = () => true
 /** Only Mon–Fri trade. */
 const weekdaysOnly = (date: string) => {
   const d = new Date(`${date}T12:00:00Z`).getUTCDay()

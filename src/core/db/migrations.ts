@@ -1,0 +1,139 @@
+import type { Transaction } from 'dexie'
+import type { Market } from '../domain/types'
+import type { MarketDayRow } from './schema'
+
+/**
+ * v1 → v2 migration: single-day records become per-market records.
+ *
+ * A v1 row had ONE worst-wins color for the whole date, with no record of which
+ * market produced it. We must not invent a per-market history: assigning a v1
+ * red day to both markets would re-create the cross-market contamination the
+ * redesign exists to remove, now baked into the analysis record.
+ *
+ * Therefore every migrated row is marked `colorSource: 'migrated-ambiguous'`
+ * and is excluded from per-market attribution. It still renders in the heatmap
+ * with a distinct treatment so the user understands why the per-market record
+ * starts later than the global one.
+ */
+
+interface LegacyDayRow {
+  date: string
+  isTradingDay?: boolean
+  marketsOpen?: Market[]
+  status?: string
+  autoColor?: string | null
+  finalColor?: string | null
+  overridden?: boolean
+  overrideReason?: string | null
+  directColor?: string | null
+  unexplained?: boolean
+  lockedAt?: string | null
+  lateEntry?: boolean
+  backfilled?: boolean
+  note?: string | null
+  reflection?: string | null
+  updatedAt?: string
+}
+
+interface LegacyEventRow {
+  id: string
+  date: string
+  market?: Market
+  kind: 'yellow' | 'red'
+  severity?: number | null
+  tags?: string[]
+  description?: string | null
+  plannedIntent?: string | null
+  gateResults?: unknown
+  createdAt?: string
+}
+
+/** System reason codes that v1 stored inside the user tag list. */
+const LEGACY_REASON_TAGS = new Set([
+  'gate-failed',
+  'constraint-violated',
+  'unplanned',
+  'urge-held',
+  'urge-cancelled',
+  'size-violated',
+  'gate',
+])
+
+export async function migrateV1toV2(tx: Transaction): Promise<void> {
+  const legacyDays = (await tx.table('days').toArray()) as LegacyDayRow[]
+  const legacyEvents = (await tx.table('events').toArray()) as LegacyEventRow[]
+
+  const eventsByDate = new Map<string, LegacyEventRow[]>()
+  for (const e of legacyEvents) {
+    const list = eventsByDate.get(e.date) ?? []
+    list.push(e)
+    eventsByDate.set(e.date, list)
+  }
+
+  const marketDays: MarketDayRow[] = []
+  const events: Record<string, unknown>[] = []
+
+  for (const day of legacyDays) {
+    const dayEvents = eventsByDate.get(day.date) ?? []
+    const markets = new Set<Market>()
+    for (const e of dayEvents) if (e.market) markets.add(e.market)
+    // Ambiguous if the color could have come from either market.
+    const ambiguous = markets.size !== 1
+
+    // If exactly one market appears in the events, the color is unambiguous for
+    // that market. Otherwise we cannot know, so we keep the record once, under
+    // whichever markets had activity, flagged ambiguous.
+    const targets: Market[] = markets.size > 0 ? [...markets] : (day.marketsOpen ?? [])
+    if (targets.length === 0) continue
+
+    for (const market of targets) {
+      marketDays.push({
+        market,
+        date: day.date,
+        answered: Boolean(day.autoColor || day.directColor),
+        state: null,
+        autoColor: (day.autoColor as MarketDayRow['autoColor']) ?? null,
+        finalColor: (day.finalColor as MarketDayRow['finalColor']) ?? null,
+        overridden: day.overridden ?? false,
+        overrideReason: day.overrideReason ?? null,
+        directColor: (day.directColor as MarketDayRow['directColor']) ?? null,
+        unexplained: day.unexplained ?? false,
+        firstSubmittedAt: day.updatedAt ?? null,
+        revisionCount: 0,
+        backfilled: day.backfilled ?? false,
+        frozenAt: day.lockedAt ?? null,
+        note: day.note ?? null,
+        reflection: day.reflection ?? null,
+        submitDurationMs: null,
+        updatedAt: day.updatedAt ?? new Date().toISOString(),
+        // @ts-expect-error extra field carried on migrated rows only
+        colorSource: ambiguous ? 'migrated-ambiguous' : 'migrated',
+      })
+    }
+
+    for (const e of dayEvents) {
+      const market = e.market ?? targets[0]
+      const rawTags = e.tags ?? []
+      const reasonTags = rawTags.filter((t) => LEGACY_REASON_TAGS.has(t))
+      const userTags = rawTags.filter((t) => !LEGACY_REASON_TAGS.has(t))
+      events.push({
+        id: e.id,
+        market,
+        date: e.date,
+        kind: e.kind,
+        reasonCode: reasonTags[0] ?? null,
+        ruleId: null,
+        severity: e.severity ?? null,
+        tags: userTags,
+        description: e.description ?? null,
+        plannedIntent: e.plannedIntent ?? null,
+        gateResults: e.gateResults ?? null,
+        createdAt: e.createdAt ?? new Date().toISOString(),
+        colorSource: ambiguous ? 'migrated-ambiguous' : 'migrated',
+      })
+    }
+  }
+
+  if (marketDays.length > 0) await tx.table('marketDays').bulkPut(marketDays)
+  if (events.length > 0) await tx.table('events').bulkPut(events)
+}

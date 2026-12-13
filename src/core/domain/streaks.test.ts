@@ -1,63 +1,91 @@
 import { describe, expect, it } from 'vitest'
-import { deriveStreaks, type DayForStreak } from './streaks'
+import { coverage, deriveStreaks, type DayForStreak } from './streaks'
 
 const day = (
   date: string,
   state: DayForStreak['state'],
-  backfilled = false,
-): DayForStreak => ({ date, isTradingDay: true, state, backfilled })
+  extra: Partial<DayForStreak> = {},
+): DayForStreak => ({ date, state, backfilled: false, ...extra })
 
-describe('deriveStreaks', () => {
-  it('counts consecutive non-red and all-green days', () => {
+describe('deriveStreaks — recorded (primary)', () => {
+  it('counts consecutive recorded days', () => {
     const days = [day('d1', 'green'), day('d2', 'green'), day('d3', 'yellow')]
-    // The counters are "current streaks", counted backward from the latest day.
-    // The latest day is yellow, so the all-green streak is 0 even though two
-    // greens precede it; the non-red streak includes the yellow.
-    expect(deriveStreaks(days)).toEqual({ nonRed: 3, allGreen: 0 })
+    expect(deriveStreaks(days).recorded).toBe(3)
   })
 
-  it('red breaks both streaks', () => {
-    const days = [day('d1', 'green'), day('d2', 'green'), day('d3', 'red'), day('d4', 'green')]
-    expect(deriveStreaks(days)).toEqual({ nonRed: 1, allGreen: 1 })
+  it('red does NOT break the recorded streak', () => {
+    const days = [day('d1', 'green'), day('d2', 'red'), day('d3', 'green')]
+    expect(deriveStreaks(days).recorded).toBe(3)
   })
 
-  it('yellow continues non-red but breaks all-green', () => {
-    const days = [day('d1', 'green'), day('d2', 'yellow'), day('d3', 'green')]
-    expect(deriveStreaks(days)).toEqual({ nonRed: 3, allGreen: 1 })
-  })
-
-  it('missing breaks both streaks', () => {
+  it('missing breaks the recorded streak', () => {
     const days = [day('d1', 'green'), day('d2', 'missing'), day('d3', 'green')]
-    expect(deriveStreaks(days)).toEqual({ nonRed: 1, allGreen: 1 })
+    expect(deriveStreaks(days).recorded).toBe(1)
+  })
+
+  it('paused days neither extend nor break', () => {
+    const days = [
+      day('d1', 'green'),
+      day('d2', 'missing', { paused: true }),
+      day('d3', 'green'),
+    ]
+    expect(deriveStreaks(days).recorded).toBe(2)
   })
 
   it('ignores non-trading and pre-tracking days', () => {
     const days = [
       day('d1', 'green'),
-      { date: 'd2', isTradingDay: false, state: 'nonTrading' as const, backfilled: false },
+      day('d2', 'nonTrading'),
       day('d3', 'green'),
-      { date: 'd4', isTradingDay: true, state: 'preTracking' as const, backfilled: false },
+      day('d4', 'preTracking'),
     ]
-    expect(deriveStreaks(days)).toEqual({ nonRed: 2, allGreen: 2 })
+    expect(deriveStreaks(days).recorded).toBe(2)
+  })
+})
+
+describe('deriveStreaks — allGreen (secondary)', () => {
+  it('breaks on red', () => {
+    const days = [day('d1', 'green'), day('d2', 'red'), day('d3', 'green')]
+    expect(deriveStreaks(days).allGreen).toBe(1)
   })
 
-  it('excludes backfilled green from the strict all-green streak by default', () => {
-    const days = [day('d1', 'green'), day('d2', 'green', true)]
-    // A backfilled day is not real-time evidence, so it ends the strict streak.
-    expect(deriveStreaks(days)).toEqual({ nonRed: 2, allGreen: 0 })
+  it('breaks on yellow', () => {
+    const days = [day('d1', 'green'), day('d2', 'yellow')]
+    expect(deriveStreaks(days).allGreen).toBe(0)
+  })
+
+  it('excludes backfilled green by default', () => {
+    const days = [day('d1', 'green'), day('d2', 'green', { backfilled: true })]
+    expect(deriveStreaks(days).allGreen).toBe(0)
   })
 
   it('includes backfilled green when opted in', () => {
-    const days = [day('d1', 'green'), day('d2', 'green', true)]
-    expect(deriveStreaks(days, { countBackfilledGreen: true })).toEqual({ nonRed: 2, allGreen: 2 })
+    const days = [day('d1', 'green'), day('d2', 'green', { backfilled: true })]
+    expect(deriveStreaks(days, { countBackfilledGreen: true }).allGreen).toBe(2)
+  })
+})
+
+describe('deriveStreaks — coverage', () => {
+  it('reports elapsed and recorded totals', () => {
+    const days = [
+      day('d1', 'green'),
+      day('d2', 'missing'),
+      day('d3', 'red'),
+      day('d4', 'nonTrading'),
+    ]
+    const s = deriveStreaks(days)
+    expect(s.elapsed).toBe(3)
+    expect(s.recordedTotal).toBe(2)
   })
 
-  it('returns zeros for an empty series', () => {
-    expect(deriveStreaks([])).toEqual({ nonRed: 0, allGreen: 0 })
+  it('coverage is a ratio that a pause cannot inflate', () => {
+    const days = [day('d1', 'green'), day('d2', 'missing', { paused: true })]
+    const s = deriveStreaks(days)
+    // Paused day is excluded from elapsed, so coverage reflects real recording.
+    expect(coverage(s)).toBeCloseTo(1, 10)
   })
 
-  it('is order-independent', () => {
-    const days = [day('d3', 'yellow'), day('d1', 'green'), day('d2', 'green')]
-    expect(deriveStreaks(days)).toEqual({ nonRed: 3, allGreen: 0 })
+  it('coverage is 0 with nothing elapsed', () => {
+    expect(coverage(deriveStreaks([]))).toBe(0)
   })
 })

@@ -9,9 +9,10 @@ export const DEFAULT_PROFILE: ProfileRow = {
   displayName: null,
   displayCurrency: 'CNY',
   inceptionDate: '2026-01-01',
-  dayBoundaryHour: 5,
   locale: 'zh-Hant',
   weekStartsOn: 1,
+  backfillGraceHours: 24,
+  freezeAfterHours: 72,
 }
 
 export const DEFAULT_ACCOUNTS: AccountRow[] = [
@@ -20,10 +21,10 @@ export const DEFAULT_ACCOUNTS: AccountRow[] = [
 ]
 
 export const DEFAULT_BENCHMARKS: BenchmarkRow[] = [
-  { id: 'csi300', name: 'benchmarks.csi300', currency: 'CNY', market: 'CN', primaryFor: 'CN' },
-  { id: 'szse', name: 'benchmarks.szse', currency: 'CNY', market: 'CN', primaryFor: null },
-  { id: 'nasdaq', name: 'benchmarks.nasdaq', currency: 'USD', market: 'US', primaryFor: 'US' },
-  { id: 'sp500', name: 'benchmarks.sp500', currency: 'USD', market: 'US', primaryFor: null },
+  { id: 'csi300', name: 'benchmarks.csi300', currency: 'CNY', market: 'CN', primaryFor: 'CN', kind: 'price' },
+  { id: 'szse', name: 'benchmarks.szse', currency: 'CNY', market: 'CN', primaryFor: null, kind: 'price' },
+  { id: 'nasdaq', name: 'benchmarks.nasdaq', currency: 'USD', market: 'US', primaryFor: 'US', kind: 'price' },
+  { id: 'sp500', name: 'benchmarks.sp500', currency: 'USD', market: 'US', primaryFor: null, kind: 'price' },
 ]
 
 export const DEFAULT_TAGS: TagRow[] = [
@@ -54,23 +55,24 @@ export const RULE_TEMPLATES: Record<string, { name: string; description: string;
       { text: '個股均線多頭排列', order: 3, active: true, type: 'gate', market: 'any', check: { kind: 'flag', expected: true } },
       { text: '大盤均線多頭排列', order: 4, active: true, type: 'gate', market: 'any', check: { kind: 'flag', expected: true } },
       { text: '股價 ≥ MA250', order: 5, active: true, type: 'gate', market: 'any', check: { kind: 'numeric', metric: 'priceOverMa250', op: '>=', threshold: 1 } },
+      { text: '目前有持倉跌破止損？', order: 6, active: true, type: 'continuous', market: 'any', when: 'holding' },
+      { text: '目前有持倉超過倉位上限？', order: 7, active: true, type: 'continuous', market: 'any', when: 'holding' },
     ],
   },
   'value-hold': {
     name: 'templates.valueHold.name',
     description: 'templates.valueHold.description',
     rules: [
-      { text: '單一持股 ≤ 20%', order: 1, active: true, type: 'continuous', market: 'any' },
-      { text: '不因短期波動賣出', order: 2, active: true, type: 'continuous', market: 'any' },
-      { text: '買入前完成基本面研究', order: 3, active: true, type: 'continuous', market: 'any' },
+      { text: '目前有持倉超過倉位上限？', order: 1, active: true, type: 'continuous', market: 'any', when: 'holding' },
+      { text: '目前有持倉跌破止損？', order: 2, active: true, type: 'continuous', market: 'any', when: 'holding' },
+      { text: '今天有賣出只因短期波動？', order: 3, active: true, type: 'continuous', market: 'any', when: 'holding' },
     ],
   },
   'index-etf': {
     name: 'templates.indexEtf.name',
     description: 'templates.indexEtf.description',
     rules: [
-      { text: '只買指數 ETF', order: 1, active: true, type: 'continuous', market: 'any' },
-      { text: '按計畫定期定額，不擇時', order: 2, active: true, type: 'continuous', market: 'any' },
+      { text: '今天有偏離定期定額計畫？', order: 1, active: true, type: 'continuous', market: 'any', when: 'always' },
     ],
   },
 }

@@ -1,48 +1,59 @@
 import { db } from './db'
-import type { DayRow, EventRow, NetWorthRow } from './schema'
-import type { DayColor, EventKind, Market } from '../domain/types'
+import type { EventRow, MarketDayRow, NetWorthRow, RevisionRow } from './schema'
+import type { DayColor, Market } from '../domain/types'
 import { isUnexplained } from '../domain/color'
 
 const nowIso = () => new Date().toISOString()
 
-export interface SaveDayInput {
+export interface EventInput {
+  id?: string
+  kind: 'yellow' | 'red'
+  /** System reason (gate-failed, constraint-violated, …). Never a user tag. */
+  reasonCode?: string | null
+  ruleId?: string | null
+  severity?: number | null
+  tags?: string[]
+  description?: string | null
+  plannedIntent?: string | null
+}
+
+export interface SaveMarketDayInput {
+  market: Market
   date: string
-  isTradingDay: boolean
-  marketsOpen: Market[]
   answered: boolean
+  state: 'flat' | 'holding' | null
   autoColor: DayColor | null
   finalColor: DayColor | null
   overrideReason?: string | null
   directColor?: DayColor | null
   note?: string | null
   backfilled: boolean
-  locked: boolean
-  events: {
-    id?: string
-    market: Market
-    kind: EventKind
-    severity?: number | null
-    tags?: string[]
-    description?: string | null
-    plannedIntent?: string | null
-  }[]
+  frozen: boolean
+  submitDurationMs?: number | null
+  events: EventInput[]
 }
 
 /**
- * Persist a day and replace its events in one transaction.
+ * Persist a market-day.
  *
- * `unexplained` is computed, not passed in: a colored day with no events is
- * unexplained by definition.
+ * Two rules that the v1 code violated:
+ *  1. **Never destructive on re-answer.** If a record already exists, the edit
+ *     is appended to `revisions` and `firstSubmittedAt` is preserved.
+ *  2. **Override does not delete events.** Events are replaced only by the
+ *     events passed in; an override passes the existing events through.
+ *
+ * `unexplained` is computed, not passed in.
  */
-export async function saveDay(input: SaveDayInput): Promise<void> {
-  await db.transaction('rw', [db.days, db.events], async () => {
-    const existing = await db.days.get(input.date)
+export async function saveMarketDay(input: SaveMarketDayInput): Promise<void> {
+  await db.transaction('rw', [db.marketDays, db.events, db.revisions], async () => {
+    const existing = await db.marketDays.get([input.market, input.date])
+    const at = nowIso()
 
-    const day: DayRow = {
+    const next: MarketDayRow = {
+      market: input.market,
       date: input.date,
-      isTradingDay: input.isTradingDay,
-      marketsOpen: input.marketsOpen,
-      status: input.autoColor || input.directColor ? 'recorded' : existing?.status ?? 'missing',
+      answered: input.answered,
+      state: input.state,
       autoColor: input.autoColor,
       finalColor: input.finalColor,
       overridden:
@@ -52,74 +63,139 @@ export async function saveDay(input: SaveDayInput): Promise<void> {
       overrideReason: input.overrideReason ?? null,
       directColor: input.directColor ?? null,
       unexplained: isUnexplained(input.finalColor, input.events.length),
-      lockedAt: input.locked ? existing?.lockedAt ?? nowIso() : null,
-      lateEntry: existing?.lateEntry ?? false,
+      firstSubmittedAt: existing?.firstSubmittedAt ?? (input.answered ? at : null),
+      revisionCount: existing ? (existing.revisionCount ?? 0) + 1 : 0,
       backfilled: input.backfilled,
+      frozenAt: input.frozen ? existing?.frozenAt ?? at : null,
       note: input.note ?? null,
       reflection: existing?.reflection ?? null,
-      updatedAt: nowIso(),
+      submitDurationMs: input.submitDurationMs ?? existing?.submitDurationMs ?? null,
+      updatedAt: at,
     }
 
-    await db.days.put(day)
+    if (existing) {
+      const revision: RevisionRow = {
+        id: `${input.market}-${input.date}-${at}`,
+        market: input.market,
+        date: input.date,
+        at,
+        before: {
+          autoColor: existing.autoColor,
+          finalColor: existing.finalColor,
+          state: existing.state,
+          note: existing.note,
+        },
+        after: {
+          autoColor: next.autoColor,
+          finalColor: next.finalColor,
+          state: next.state,
+          note: next.note,
+        },
+        reason: input.overrideReason ?? null,
+      }
+      await db.revisions.put(revision)
+    }
 
-    await db.events.where('date').equals(input.date).delete()
+    await db.marketDays.put(next)
+
+    await db.events.where('[market+date]').equals([input.market, input.date]).delete()
     if (input.events.length > 0) {
       const rows: EventRow[] = input.events.map((e, i) => ({
-        id: e.id ?? `${input.date}-${i}-${e.kind}`,
+        id: e.id ?? `${input.market}-${input.date}-${i}-${e.kind}`,
+        market: input.market,
         date: input.date,
-        market: e.market,
         kind: e.kind,
+        reasonCode: e.reasonCode ?? null,
+        ruleId: e.ruleId ?? null,
         severity: e.severity ?? null,
         tags: e.tags ?? [],
         description: e.description ?? null,
         plannedIntent: e.plannedIntent ?? null,
         gateResults: null,
-        createdAt: nowIso(),
+        createdAt: at,
       }))
       await db.events.bulkPut(rows)
     }
   })
 }
 
-export async function getEventsForDate(date: string): Promise<EventRow[]> {
-  return db.events.where('date').equals(date).toArray()
+/**
+ * Change only the color, keeping existing events intact.
+ * This is what an override must call — never `saveMarketDay` with `events: []`.
+ */
+export async function overrideColor(
+  market: Market,
+  date: string,
+  finalColor: DayColor,
+  reason: string,
+): Promise<void> {
+  const existing = await db.marketDays.get([market, date])
+  const events = await getEventsForDate(market, date)
+  await saveMarketDay({
+    market,
+    date,
+    answered: existing?.answered ?? true,
+    state: existing?.state ?? null,
+    autoColor: existing?.autoColor ?? null,
+    finalColor,
+    overrideReason: reason,
+    directColor: existing?.directColor ?? null,
+    note: existing?.note ?? null,
+    backfilled: existing?.backfilled ?? false,
+    frozen: false,
+    events: events.map((e) => ({
+      id: e.id,
+      kind: e.kind,
+      reasonCode: e.reasonCode,
+      ruleId: e.ruleId,
+      severity: e.severity,
+      tags: e.tags,
+      description: e.description,
+      plannedIntent: e.plannedIntent,
+    })),
+  })
 }
 
-/** Only a reflection line can be added once a day is locked. */
-export async function setReflection(date: string, reflection: string): Promise<void> {
-  const existing = await db.days.get(date)
+export async function getEventsForDate(market: Market, date: string): Promise<EventRow[]> {
+  return db.events.where('[market+date]').equals([market, date]).toArray()
+}
+
+/** Only a reflection line may be added once a day is frozen. */
+export async function setReflection(market: Market, date: string, reflection: string): Promise<void> {
+  const existing = await db.marketDays.get([market, date])
   if (existing) {
-    await db.days.update(date, { reflection, updatedAt: nowIso() })
+    await db.marketDays.update([market, date], { reflection, updatedAt: nowIso() })
   } else {
-    await db.days.put({
+    await db.marketDays.put({
+      market,
       date,
-      isTradingDay: true,
-      marketsOpen: [],
-      status: 'missing',
+      answered: false,
+      state: null,
       autoColor: null,
       finalColor: null,
       overridden: false,
       overrideReason: null,
       directColor: null,
       unexplained: false,
-      lockedAt: nowIso(),
-      lateEntry: true,
+      firstSubmittedAt: null,
+      revisionCount: 0,
       backfilled: false,
+      frozenAt: nowIso(),
       note: null,
       reflection,
+      submitDurationMs: null,
       updatedAt: nowIso(),
     })
   }
 }
 
 export interface SaveNetWorthInput {
-  /** Per-account values; omit an account to leave it unchanged. */
-  perAccount?: { accountId: string; value: number }[]
+  perAccount: { accountId: string; value: number }[]
   backfilled: boolean
 }
 
 export async function saveNetWorth(date: string, input: SaveNetWorthInput): Promise<void> {
-  const rows: NetWorthRow[] = (input.perAccount ?? []).map((entry) => ({
+  const rows: NetWorthRow[] = input.perAccount.map((entry) => ({
     accountId: entry.accountId,
     date,
     value: entry.value,
@@ -130,8 +206,12 @@ export async function saveNetWorth(date: string, input: SaveNetWorthInput): Prom
   if (rows.length > 0) await db.netWorthEntries.bulkPut(rows)
 }
 
-export async function getDay(date: string): Promise<DayRow | undefined> {
-  return db.days.get(date)
+export async function getMarketDay(market: Market, date: string): Promise<MarketDayRow | undefined> {
+  return db.marketDays.get([market, date])
+}
+
+export async function getRevisions(market: Market, date: string): Promise<RevisionRow[]> {
+  return db.revisions.where('[market+date]').equals([market, date]).sortBy('at')
 }
 
 export async function getNetWorthForDate(date: string): Promise<NetWorthRow[]> {
