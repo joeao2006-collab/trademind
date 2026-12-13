@@ -15,6 +15,7 @@ import type { MarketId } from '../../core/calendar/markets'
 import { MIN_SAMPLE_N, aggregateAttribution, type Horizon } from '../../core/domain/attribution'
 import {
   alignedCumulative,
+  carryForward,
   coverageRatio,
   cumulativeSeries,
   periodReturns,
@@ -32,6 +33,8 @@ export function AnalyticsPage({ now }: { now: Date }) {
   const [market, setMarket] = useState<MarketId>('CN')
   const [granularity, setGranularity] = useState<Granularity>('month')
   const [horizon, setHorizon] = useState<Horizon>(5)
+  const [year, setYear] = useState(() => now.getFullYear())
+  const [monthFilter, setMonthFilter] = useState<number | 'all'>('all')
 
   const netWorth = useLiveQuery(() => db.netWorthEntries.toArray(), [])
   const marketDays = useLiveQuery(() => db.marketDays.toArray(), [])
@@ -44,8 +47,10 @@ export function AnalyticsPage({ now }: { now: Date }) {
   const analytics = useMemo(() => {
     if (!netWorth || !marketDays || !benchmarkValues) return undefined
     const { from, to } = analyticsRange(netWorth, marketDays, now)
+    // Extend the window back far enough that carry-forward has a base, then
+    // narrow it to the selected year/month.
     const days = tradingDays(market, from, to)
-    return buildMarketAnalytics({
+    const base = buildMarketAnalytics({
       market,
       accountId,
       days,
@@ -53,7 +58,32 @@ export function AnalyticsPage({ now }: { now: Date }) {
       benchmark: primary ? benchmarkValues.filter((v) => v.benchmarkId === primary.id) : [],
       marketDays: marketDays.filter((d) => d.market === market),
     })
-  }, [netWorth, marketDays, benchmarkValues, primary, market, accountId, now])
+
+    const inRange = (date: string) =>
+      date.startsWith(`${year}-`) && (monthFilter === 'all' || date.slice(5, 7) === String(monthFilter).padStart(2, '0'))
+    const keep = base.dates.map(inRange)
+    const firstKept = keep.indexOf(true)
+    if (firstKept === -1) {
+      return { ...base, dates: [], account: [], benchmark: [], colors: [] }
+    }
+    // Keep one prior point so the first visible day still has a base value.
+    const start = Math.max(0, firstKept - 1)
+    const slice = <T,>(arr: T[]) => arr.filter((_, i) => i >= start && keep[i])
+    return {
+      ...base,
+      dates: slice(base.dates),
+      account: slice(base.account),
+      benchmark: slice(base.benchmark),
+      colors: slice(base.colors),
+    }
+  }, [netWorth, marketDays, benchmarkValues, primary, market, accountId, now, year, monthFilter])
+
+  const years = useMemo(() => {
+    if (!netWorth) return [now.getFullYear()]
+    const ys = new Set(netWorth.map((n) => Number(n.date.slice(0, 4))))
+    ys.add(now.getFullYear())
+    return [...ys].sort()
+  }, [netWorth, now])
 
   if (!analytics) return <p className="text-sm text-slate-500">…</p>
 
@@ -62,12 +92,29 @@ export function AnalyticsPage({ now }: { now: Date }) {
     return <p className="text-sm text-slate-400">{t('analytics.noData')}</p>
   }
 
-  const accountCumulative = cumulativeSeries(analytics.dates, analytics.account)
+  // Charts use a carried-forward series so the line is flat between records
+  // instead of jumping only on the days a value was entered.
+  const accountCarried = carryForward(
+    analytics.dates,
+    analytics.dates.flatMap((date, i) =>
+      analytics.account[i] !== null ? [{ date, value: analytics.account[i] as number }] : [],
+    ),
+  ).map((p) => p.value)
+  const benchmarkCarried = analytics.hasBenchmark
+    ? carryForward(
+        analytics.dates,
+        analytics.dates.flatMap((date, i) =>
+          analytics.benchmark[i] !== null ? [{ date, value: analytics.benchmark[i] as number }] : [],
+        ),
+      ).map((p) => p.value)
+    : []
+
+  const accountCumulative = cumulativeSeries(analytics.dates, accountCarried)
   const benchmarkCumulative = analytics.hasBenchmark
-    ? cumulativeSeries(analytics.dates, analytics.benchmark)
+    ? cumulativeSeries(analytics.dates, benchmarkCarried)
     : []
   const aligned = analytics.hasBenchmark
-    ? alignedCumulative(analytics.dates, analytics.account, analytics.benchmark)
+    ? alignedCumulative(analytics.dates, accountCarried, benchmarkCarried)
     : []
   const periods = periodReturns(analytics.dates, analytics.account, granularity)
   const attribution = aggregateAttribution({
@@ -87,6 +134,31 @@ export function AnalyticsPage({ now }: { now: Date }) {
           value={market}
           onChange={setMarket}
         />
+        <select
+          aria-label={t('calendar.chooseYear')}
+          value={year}
+          onChange={(e) => setYear(Number(e.target.value))}
+          className="touch-target rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm"
+        >
+          {years.map((y) => (
+            <option key={y} value={y}>
+              {y}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label={t('calendar.chooseMonth')}
+          value={String(monthFilter)}
+          onChange={(e) => setMonthFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+          className="touch-target rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm"
+        >
+          <option value="all">{t('analytics.allMonths')}</option>
+          {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
+          ))}
+        </select>
       </div>
 
       <section>

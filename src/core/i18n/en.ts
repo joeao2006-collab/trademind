@@ -69,6 +69,9 @@ export default {
     history: 'Edit history',
     revised: 'Revised',
     changeColor: 'Change color (secondary)',
+    carriedFrom: 'Carried from {{date}}',
+    recordedToday: 'Recorded today',
+    noPrevious: 'No previous',
     pastLocked: 'Past days are locked. This is deliberate: repainting them after the fact is hindsight.',
   },
   actions: {
@@ -82,6 +85,7 @@ export default {
     start: 'Start',
     continue: 'Continue',
     back: 'Back',
+    remove: 'Remove',
   },
   questionnaire: {
     title: "Today's discipline",
@@ -129,6 +133,17 @@ export default {
     lastSnapshot: 'Last snapshot: {{week}}',
     totalWeight: 'Total weight {{total}}%',
     saved: 'Saved.',
+    addRow: 'Add row',
+    nothingToSave: 'Nothing to save.',
+    savedRows: 'Saved {{n}} rows.',
+  },
+  log: {
+    title: 'Net worth log',
+    account: 'Account',
+    value: 'Net worth',
+    change: 'Change',
+    first: 'First',
+    empty: 'No net worth recorded yet.',
   },
   analytics: {
     title: 'Analytics',
@@ -155,6 +170,7 @@ export default {
     week: 'Week',
     month: 'Month',
     year: 'Year',
+    allMonths: 'All months',
   },
   streaks: {
     recorded: 'Recorded streak',

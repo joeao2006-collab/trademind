@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../core/db/db'
 import {
-  getDayReturn,
   getEventsForDate,
+  getNetWorthOnDate,
   getRevisionHistory,
   overrideColor,
 } from '../../core/db/days'
@@ -29,7 +29,7 @@ export function DaySheet({ cell, onClose }: { cell: DayCell; onClose: () => void
   const revisions = useLiveQuery(() => getRevisionHistory(market, cell.date), [market, cell.date])
   const returns = useLiveQuery(async () => {
     const accounts = await db.accounts.filter((a) => a.active).toArray()
-    const rows = await Promise.all(accounts.map((a) => getDayReturn(a.id, cell.date)))
+    const rows = await Promise.all(accounts.map((a) => getNetWorthOnDate(a.id, cell.date)))
     return rows.filter((r): r is NonNullable<typeof r> => r !== null)
   }, [cell.date])
 
@@ -67,14 +67,35 @@ export function DaySheet({ cell, onClose }: { cell: DayCell; onClose: () => void
               ) : returns.length === 0 ? (
                 <p className="text-sm text-slate-500">{t('day.noNetWorth')}</p>
               ) : (
-                <div className="space-y-1">
+                <div className="space-y-2">
                   {returns.map((r) => (
-                    <div key={r.accountId} className="flex items-baseline justify-between text-sm">
-                      <span className="text-slate-400">{t(`market.${accountOf(r.accountId)}`)}</span>
-                      <span className={r.change >= 0 ? 'text-emerald-400' : 'text-red-400'}>
-                        {(r.change / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                        {r.changePct !== null && ` (${(r.changePct * 100).toFixed(2)}%)`}
-                      </span>
+                    <div key={r.accountId} className="text-sm">
+                      <div className="flex items-baseline justify-between">
+                        <span className="text-slate-400">{t(`market.${accountOf(r.accountId)}`)}</span>
+                        <span className="text-slate-200">
+                          {(r.value / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                      <div className="flex items-baseline justify-between text-xs">
+                        <span className="text-slate-600">
+                          {r.carried ? t('day.carriedFrom', { date: r.asOf }) : t('day.recordedToday')}
+                        </span>
+                        <span
+                          className={
+                            r.change === null
+                              ? 'text-slate-600'
+                              : r.change >= 0
+                                ? 'text-emerald-400'
+                                : 'text-red-400'
+                          }
+                        >
+                          {r.change === null
+                            ? t('day.noPrevious')
+                            : `${r.change >= 0 ? '+' : ''}${(r.change / 100).toLocaleString(undefined, {
+                                maximumFractionDigits: 2,
+                              })}${r.changePct !== null ? ` (${(r.changePct * 100).toFixed(2)}%)` : ''}`}
+                        </span>
+                      </div>
                     </div>
                   ))}
                 </div>

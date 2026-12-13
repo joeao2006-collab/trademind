@@ -69,6 +69,9 @@ export default {
     history: '修改紀錄',
     revised: '修改過',
     changeColor: '改顏色（次要）',
+    carriedFrom: '沿用 {{date}} 的紀錄',
+    recordedToday: '本日有紀錄',
+    noPrevious: '沒有前一筆',
     pastLocked: '過去的日子已鎖定，顏色不可更改。這是刻意的：事後改色就是後見之明。',
   },
   actions: {
@@ -82,6 +85,7 @@ export default {
     start: '開始',
     continue: '繼續',
     back: '上一步',
+    remove: '刪除',
   },
   questionnaire: {
     title: '今天的紀律',
@@ -129,6 +133,17 @@ export default {
     lastSnapshot: '上次快照：{{week}}',
     totalWeight: '總權重 {{total}}%',
     saved: '已儲存。',
+    addRow: '新增一行',
+    nothingToSave: '沒有可儲存的資料。',
+    savedRows: '已儲存 {{n}} 筆。',
+  },
+  log: {
+    title: '淨值日誌',
+    account: '帳戶',
+    value: '淨值',
+    change: '變化',
+    first: '第一筆',
+    empty: '還沒有淨值紀錄。',
   },
   analytics: {
     title: '分析',
@@ -155,6 +170,7 @@ export default {
     week: '週',
     month: '月',
     year: '年',
+    allMonths: '全年',
   },
   streaks: {
     recorded: '連續記錄',

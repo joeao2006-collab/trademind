@@ -1,17 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../core/db/db'
 import { saveNetWorth } from '../../core/db/days'
-import { importBenchmarkCsv, setPrimaryBenchmark } from '../../core/db/benchmarks'
-import {
-  getLatestHoldings,
-  parseHoldings,
-  saveHoldingsSnapshot,
-  totalWeight,
-  weekStartOf,
-} from '../../core/db/holdings'
+import { getBenchmarkValues, setPrimaryBenchmark } from '../../core/db/benchmarks'
+import { getLatestHoldings, saveHoldingsSnapshot, weekStartOf } from '../../core/db/holdings'
 import type { MarketId } from '../../core/calendar/markets'
+import { GridEditor, type GridColumn } from './GridEditor'
+import { NetWorthLog } from '../ledger/NetWorthLog'
 
 /** The weekly review: fill gaps, import a benchmark, record holdings. */
 export function WeeklyReview({ now }: { now: Date }) {
@@ -22,7 +18,6 @@ export function WeeklyReview({ now }: { now: Date }) {
 
   const weekStart = weekStartOf(now.toISOString().slice(0, 10))
 
-  // Last 7 calendar days, newest first, for net-worth backfill.
   const recentDates = useMemo(() => {
     const out: string[] = []
     for (let i = 0; i < 7; i++) {
@@ -43,10 +38,15 @@ export function WeeklyReview({ now }: { now: Date }) {
         <h3 className="text-sm font-medium text-slate-200">{t('review.benchmark')}</h3>
         <p className="text-xs text-slate-500">{t('review.benchmarkHint')}</p>
         <BenchmarkPicker benchmarks={benchmarks} />
-        <BenchmarkImporter benchmarks={benchmarks} onNotice={setNotice} />
+        <BenchmarkGrid benchmarks={benchmarks} onNotice={setNotice} />
       </section>
 
       <HoldingsEditor accounts={accounts} weekStart={weekStart} onNotice={setNotice} />
+
+      <section className="space-y-3 rounded-lg bg-slate-900 p-4">
+        <h3 className="text-sm font-medium text-slate-200">{t('log.title')}</h3>
+        <NetWorthLog />
+      </section>
 
       {notice && <p className="text-xs text-emerald-400">{notice}</p>}
     </div>
@@ -117,7 +117,11 @@ function NetWorthBackfill({
   )
 }
 
-function BenchmarkPicker({ benchmarks }: { benchmarks: { id: string; name: string; market: MarketId; primaryFor: MarketId | null }[] }) {
+function BenchmarkPicker({
+  benchmarks,
+}: {
+  benchmarks: { id: string; name: string; market: MarketId; primaryFor: MarketId | null }[]
+}) {
   const { t } = useTranslation()
   return (
     <div className="space-y-2">
@@ -147,7 +151,16 @@ function BenchmarkPicker({ benchmarks }: { benchmarks: { id: string; name: strin
   )
 }
 
-function BenchmarkImporter({
+const benchmarkColumns: GridColumn[] = [
+  { key: 'date', label: '日期', placeholder: 'YYYY-MM-DD', type: 'date', flex: 1.2 },
+  { key: 'close', label: '收盤', placeholder: '3450.12', type: 'number', flex: 1 },
+]
+
+/**
+ * Grid-based benchmark entry. Existing rows are loaded newest-first so a user
+ * can append a few days at a time.
+ */
+function BenchmarkGrid({
   benchmarks,
   onNotice,
 }: {
@@ -156,7 +169,14 @@ function BenchmarkImporter({
 }) {
   const { t } = useTranslation()
   const [benchmarkId, setBenchmarkId] = useState(benchmarks[0]?.id ?? '')
-  const [text, setText] = useState('')
+  const [rows, setRows] = useState<string[][]>([])
+
+  const existing = useLiveQuery(() => getBenchmarkValues(benchmarkId), [benchmarkId])
+
+  useEffect(() => {
+    if (!existing) return
+    setRows(existing.slice(-5).map((r) => [r.date, String(r.close)]))
+  }, [existing])
 
   return (
     <div className="space-y-2">
@@ -172,24 +192,32 @@ function BenchmarkImporter({
           </option>
         ))}
       </select>
-      <textarea
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        rows={5}
-        placeholder={'2026-03-02,3450.12\n2026-03-03,3470.55'}
-        className="w-full rounded-lg bg-slate-950 p-3 font-mono text-xs"
+
+      <GridEditor
+        columns={benchmarkColumns}
+        initial={rows}
+        onChange={setRows}
+        addLabel={t('review.addRow')}
       />
+
       <button
         type="button"
         onClick={async () => {
-          if (!benchmarkId || !text.trim()) return
-          const r = await importBenchmarkCsv(benchmarkId, text)
-          setText('')
-          onNotice(t('review.importedRows', { written: r.written, skipped: r.skipped }))
+          const valid = rows
+            .map(([date, close]) => ({ date: date?.trim(), close: Number(close) }))
+            .filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.date) && Number.isFinite(r.close))
+          if (valid.length === 0) {
+            onNotice(t('review.nothingToSave'))
+            return
+          }
+          await db.benchmarkValues.bulkPut(
+            valid.map((r) => ({ benchmarkId, date: r.date, close: r.close, changePct: null })),
+          )
+          onNotice(t('review.savedRows', { n: valid.length }))
         }}
         className="touch-target rounded-lg bg-slate-700 px-4 py-2 text-sm text-white"
       >
-        {t('review.importBenchmark')}
+        {t('actions.save')}
       </button>
     </div>
   )
@@ -207,10 +235,16 @@ function HoldingsEditor({
   const { t } = useTranslation()
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? '')
   const latest = useLiveQuery(() => getLatestHoldings(accountId), [accountId])
-  const [text, setText] = useState('')
+  const [rows, setRows] = useState<string[][]>([])
 
-  const items = parseHoldings(text)
-  const weight = totalWeight(items)
+  useEffect(() => {
+    if (latest) setRows(latest.items.map((i) => [i.name, String(i.weightPct)]))
+  }, [latest])
+
+  const items = rows
+    .map(([name, weight]) => ({ name: (name ?? '').trim(), weightPct: Number(weight) || 0 }))
+    .filter((i) => i.name.length > 0)
+  const weight = items.reduce((s, i) => s + i.weightPct, 0)
 
   return (
     <section className="space-y-3 rounded-lg bg-slate-900 p-4">
@@ -229,26 +263,32 @@ function HoldingsEditor({
         ))}
       </select>
       {latest && latest.weekStart !== weekStart && (
-        <p className="text-[11px] text-slate-500">
-          {t('review.lastSnapshot', { week: latest.weekStart })}
-        </p>
+        <p className="text-[11px] text-slate-500">{t('review.lastSnapshot', { week: latest.weekStart })}</p>
       )}
-      <textarea
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        rows={4}
-        placeholder={'台積電, 30\n現金, 40'}
-        className="w-full rounded-lg bg-slate-950 p-3 font-mono text-xs"
+
+      <GridEditor
+        columns={[
+          { key: 'name', label: '名稱', placeholder: '台積電', flex: 2 },
+          { key: 'weight', label: '權重 %', placeholder: '30', type: 'number', flex: 1 },
+        ]}
+        initial={rows}
+        onChange={setRows}
+        addLabel={t('review.addRow')}
       />
+
       {items.length > 0 && (
         <p className={`text-[11px] ${weight > 100 ? 'text-red-400' : 'text-slate-500'}`}>
           {t('review.totalWeight', { total: weight.toFixed(1) })}
         </p>
       )}
+
       <button
         type="button"
         onClick={async () => {
-          if (items.length === 0) return
+          if (items.length === 0) {
+            onNotice(t('review.nothingToSave'))
+            return
+          }
           await saveHoldingsSnapshot({
             accountId,
             weekStart,
@@ -256,7 +296,6 @@ function HoldingsEditor({
             cashPct: weight < 100 ? 100 - weight : null,
             note: null,
           })
-          setText('')
           onNotice(t('review.saved'))
         }}
         className="touch-target rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white"

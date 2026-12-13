@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   alignedCumulative,
   coverageRatio,
+  carryForward,
   cumulativeSeries,
+  netWorthChanges,
   monthKey,
   periodReturns,
   weekKey,
@@ -97,5 +99,45 @@ describe('coverageRatio', () => {
     expect(coverageRatio([1, null, 2, null])).toBe(0.5)
     expect(coverageRatio([])).toBe(0)
     expect(coverageRatio([1, 2])).toBe(1)
+  })
+})
+
+describe('carryForward', () => {
+  const dates = ['d1', 'd2', 'd3', 'd4']
+
+  it('carries the last value forward across gaps', () => {
+    const out = carryForward(dates, [{ date: 'd1', value: 100 }, { date: 'd3', value: 110 }])
+    expect(out.map((p) => p.value)).toEqual([100, 100, 110, 110])
+  })
+
+  it('marks inherited points as carried, with the source date', () => {
+    const out = carryForward(dates, [{ date: 'd1', value: 100 }])
+    expect(out[0]).toEqual({ date: 'd1', value: 100, carried: false, asOf: 'd1' })
+    expect(out[2]).toEqual({ date: 'd3', value: 100, carried: true, asOf: 'd1' })
+  })
+
+  it('leaves points before the first record as null', () => {
+    const out = carryForward(dates, [{ date: 'd3', value: 110 }])
+    expect(out[0]).toEqual({ date: 'd1', value: null, carried: false, asOf: null })
+  })
+})
+
+describe('netWorthChanges', () => {
+  it('computes deltas per account in date order', () => {
+    const changes = netWorthChanges([
+      { accountId: 'cn', date: '2026-03-02', value: 100000 },
+      { accountId: 'cn', date: '2026-03-01', value: 95000 },
+      { accountId: 'us', date: '2026-03-01', value: 10000 },
+    ])
+    // Newest first overall.
+    expect(changes[0]).toMatchObject({ date: '2026-03-02', accountId: 'cn', delta: 5000 })
+    expect(changes[0].deltaPct).toBeCloseTo(5000 / 95000, 10)
+    const firstCn = changes.find((c) => c.accountId === 'cn' && c.date === '2026-03-01')
+    expect(firstCn?.delta).toBeNull()
+    expect(changes.find((c) => c.accountId === 'us')?.delta).toBeNull()
+  })
+
+  it('returns an empty list for no entries', () => {
+    expect(netWorthChanges([])).toEqual([])
   })
 })

@@ -230,35 +230,46 @@ export async function getNetWorthForDate(date: string): Promise<NetWorthRow[]> {
   return db.netWorthEntries.where('date').equals(date).toArray()
 }
 
-export interface DayReturn {
+export interface NetWorthOnDate {
   accountId: string
   value: number
-  prevValue: number
-  prevDate: string
-  /** Absolute change in minor units. */
-  change: number
-  /** Fractional change, or null when the prior value is not positive. */
+  carried: boolean
+  asOf: string
+  /** Value on the previous recorded date, if any. */
+  prevValue: number | null
+  prevDate: string | null
+  change: number | null
   changePct: number | null
 }
 
 /**
- * Return for one account on one date, versus its previous recorded value.
- * Returns null when there is no value for this date or no earlier one.
+ * The value to show for an account on `date`: its own record if present,
+ * otherwise the last recorded value carried forward. This is why a day with no
+ * entry still shows a net worth instead of a blank.
  */
-export async function getDayReturn(accountId: string, date: string): Promise<DayReturn | null> {
+export async function getNetWorthOnDate(
+  accountId: string,
+  date: string,
+): Promise<NetWorthOnDate | null> {
   const rows = await db.netWorthEntries.where('accountId').equals(accountId).sortBy('date')
-  const index = rows.findIndex((r) => r.date === date)
-  if (index <= 0) return null
-  const current = rows[index]
-  const prev = rows[index - 1]
-  const change = current.value - prev.value
+  if (rows.length === 0) return null
+
+  const own = rows.find((r) => r.date === date)
+  const source = own ?? [...rows].reverse().find((r) => r.date < date)
+  if (!source) return null
+
+  const index = rows.findIndex((r) => r.date === source.date)
+  const prev = index > 0 ? rows[index - 1] : null
+
   return {
     accountId,
-    value: current.value,
-    prevValue: prev.value,
-    prevDate: prev.date,
-    change,
-    changePct: prev.value > 0 ? change / prev.value : null,
+    value: source.value,
+    carried: !own,
+    asOf: source.date,
+    prevValue: prev ? prev.value : null,
+    prevDate: prev ? prev.date : null,
+    change: prev ? source.value - prev.value : null,
+    changePct: prev && prev.value > 0 ? (source.value - prev.value) / prev.value : null,
   }
 }
 

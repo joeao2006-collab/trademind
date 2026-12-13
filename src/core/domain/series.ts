@@ -135,3 +135,82 @@ export function coverageRatio(values: (number | null)[]): number {
   const filled = values.filter((v) => v !== null && Number.isFinite(v)).length
   return filled / values.length
 }
+
+export interface CarriedPoint {
+  date: string
+  value: number | null
+  /** True when this value is inherited from an earlier date, not entered. */
+  carried: boolean
+  /** The date the value was actually entered. */
+  asOf: string | null
+}
+
+/**
+ * Carry the last recorded value forward across gaps.
+ *
+ * This is for **display only** — a chart that shows a flat line between two
+ * net-worth records, and a day view that can still show the last known value.
+ * Attribution must never use carried points as if they were measured; use the
+ * raw series (with nulls) there.
+ */
+export function carryForward(
+  dates: string[],
+  points: { date: string; value: number }[],
+): CarriedPoint[] {
+  const byDate = new Map(points.map((p) => [p.date, p.value]))
+  let last: number | null = null
+  let asOf: string | null = null
+  return dates.map((date) => {
+    const v = byDate.get(date)
+    if (v !== undefined && Number.isFinite(v)) {
+      last = v
+      asOf = date
+      return { date, value: v, carried: false, asOf: date }
+    }
+    return { date, value: last, carried: last !== null, asOf }
+  })
+}
+
+export interface NetWorthChange {
+  date: string
+  accountId: string
+  from: number | null
+  to: number
+  /** Absolute change in minor units; null when there is no previous value. */
+  delta: number | null
+  /** Fractional change; null when there is no previous or the base is ≤ 0. */
+  deltaPct: number | null
+}
+
+/**
+ * Change log for a per-account net-worth series: one row per recorded value,
+ * with the delta from the previous recorded value of that account.
+ */
+export function netWorthChanges(
+  entries: { accountId: string; date: string; value: number }[],
+): NetWorthChange[] {
+  const byAccount = new Map<string, { date: string; value: number }[]>()
+  for (const e of entries) {
+    const list = byAccount.get(e.accountId) ?? []
+    list.push({ date: e.date, value: e.value })
+    byAccount.set(e.accountId, list)
+  }
+
+  const out: NetWorthChange[] = []
+  for (const [accountId, list] of byAccount) {
+    list.sort((a, b) => a.date.localeCompare(b.date))
+    let prev: number | null = null
+    for (const entry of list) {
+      out.push({
+        date: entry.date,
+        accountId,
+        from: prev,
+        to: entry.value,
+        delta: prev === null ? null : entry.value - prev,
+        deltaPct: prev !== null && prev > 0 ? (entry.value - prev) / prev : null,
+      })
+      prev = entry.value
+    }
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date))
+}
