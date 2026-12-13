@@ -7,9 +7,10 @@ import { Heatmap } from '../features/calendar/Heatmap'
 import { useDayCell } from '../features/calendar/useCalendar'
 import { TodayCard } from '../features/today/TodayCard'
 import { DaySheet } from '../features/day/DaySheet'
+import { BackupPanel } from '../features/settings/BackupPanel'
 
 type Status = 'loading' | 'ready' | 'error'
-type Tab = 'today' | 'calendar'
+type Tab = 'today' | 'calendar' | 'settings'
 
 export default function App() {
   const { t } = useTranslation()
@@ -59,13 +60,14 @@ export default function App() {
             <TabButton active={tab === 'calendar'} onClick={() => setTab('calendar')}>
               {t('nav.calendar')}
             </TabButton>
+            <TabButton active={tab === 'settings'} onClick={() => setTab('settings')}>
+              {t('nav.settings')}
+            </TabButton>
           </nav>
 
-          {tab === 'today' ? (
-            <TodayCard now={now} onOpenCalendar={() => setTab('calendar')} />
-          ) : (
-            <Heatmap year={year} now={now} onSelectDay={setSelected} />
-          )}
+          {tab === 'today' && <TodayCard now={now} onOpenCalendar={() => setTab('calendar')} />}
+          {tab === 'calendar' && <Heatmap year={year} now={now} onSelectDay={setSelected} />}
+          {tab === 'settings' && <BackupPanel />}
         </>
       )}
 

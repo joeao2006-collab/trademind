@@ -7,13 +7,7 @@ import { isTradingDay, marketsOpenOn, datesOfYear } from '../../core/domain/cale
 import { deriveStreaks } from '../../core/domain/streaks'
 import type { DayColor, Market } from '../../core/domain/types'
 import type { MarketDayRow } from '../../core/db/schema'
-import {
-  MARKETS,
-  minutesOfDay,
-  partsToDateString,
-  zonedParts,
-  type MarketId,
-} from '../../core/calendar/markets'
+import { isSessionClosed, type MarketId } from '../../core/calendar/markets'
 
 export type CalendarView = MarketId | 'overview'
 
@@ -34,20 +28,8 @@ export function useCalendar(view: CalendarView, year: number, now: Date): Market
   return useMemo(() => {
     if (!profile || !marketDays || !events) return undefined
 
-    const today = zonedParts(now, 'Asia/Shanghai')
-    const todayStr = partsToDateString(today)
-
-    /** Has this market's session for `date` closed at `now`? */
-    const sessionClosed = (market: MarketId, date: string): boolean => {
-      if (date > todayStr) return false
-      if (date < todayStr) return true
-      // Same calendar day in Beijing: compare against the market's own close.
-      const def = MARKETS[market]
-      const p = zonedParts(now, def.zone)
-      if (partsToDateString(p) > date) return true
-      if (partsToDateString(p) < date) return false
-      return minutesOfDay(p) >= def.session.closeMinute
-    }
+    const sessionClosed = (market: MarketId, date: string): boolean =>
+      isSessionClosed(market, date, now)
 
     const daysByKey = new Map<string, MarketDayRow>(
       marketDays.map((d) => [`${d.market}:${d.date}`, d]),

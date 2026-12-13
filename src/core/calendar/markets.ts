@@ -207,6 +207,23 @@ export function parseDate(date: string): { year: number; month: number; day: num
   }
 }
 
+/**
+ * Has this market's session for `date` closed at `instant`?
+ *
+ * Anchored on the **market's own local date**, never on Beijing time. This
+ * matters for the US: at 01:00 Beijing on D+1 it is 12:00 New York on D, so the
+ * US session of D is still live and must not be treated as closed (otherwise
+ * its heatmap cell would read "missing" instead of "pending").
+ */
+export function isSessionClosed(market: MarketId, date: string, instant: Date): boolean {
+  const def = MARKETS[market]
+  const p = zonedParts(instant, def.zone)
+  const marketToday = partsToDateString(p)
+  if (date > marketToday) return false
+  if (date < marketToday) return true
+  return minutesOfDay(p) >= def.session.closeMinute
+}
+
 export interface Promptness {
   backfilled: boolean
   /** Hours between the session close and the moment of recording. */

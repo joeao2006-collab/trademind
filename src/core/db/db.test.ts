@@ -205,3 +205,41 @@ describe('per-market isolation', () => {
     expect(new Set(all.map((e) => e.id)).size).toBe(2)
   })
 })
+
+describe('backup round-trip with real records', () => {
+  it('preserves market days, events and revisions through export/import', async () => {
+    const { saveMarketDay } = await import('./days')
+    const { db: singleton } = await import('./db')
+    await singleton.delete()
+    await singleton.open()
+    await seedDefaults(singleton)
+
+    await saveMarketDay({
+      market: 'CN', date: '2026-03-10', answered: true, state: 'flat',
+      autoColor: 'green', finalColor: 'green', backfilled: false, frozen: false, events: [],
+    })
+    // A revision: re-save the same day.
+    await saveMarketDay({
+      market: 'CN', date: '2026-03-10', answered: true, state: 'holding',
+      autoColor: 'red', finalColor: 'red', backfilled: false, frozen: false,
+      events: [{ kind: 'red', reasonCode: 'constraint-violated' }],
+    })
+
+    const doc = await exportDatabase(singleton)
+    const fresh = new TradeMindDB(`roundtrip-${counter++}`)
+    await fresh.open()
+    try {
+      const res = await importDatabase(fresh, JSON.parse(JSON.stringify(doc)))
+      expect(res.ok).toBe(true)
+      expect(await fresh.marketDays.count()).toBe(1)
+      expect(await fresh.events.count()).toBe(1)
+      expect(await fresh.revisions.count()).toBe(1)
+      const day = await fresh.marketDays.get(['CN', '2026-03-10'])
+      expect(day?.finalColor).toBe('red')
+      expect(day?.revisionCount).toBe(1)
+      expect(day?.firstSubmittedAt).not.toBeNull()
+    } finally {
+      await fresh.delete()
+    }
+  })
+})

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   computePromptness,
+  isSessionClosed,
   minutesOfDay,
   resolveTargetSession,
   zonedParts,
@@ -175,5 +176,29 @@ describe('computePromptness', () => {
     const closed = zonedWallTimeToInstant('America/New_York', 2026, 3, 10, 16 * 60)
     const recorded = bj(2026, 3, 11, 9, 0)
     expect(computePromptness(recorded, closed, 24).backfilled).toBe(false)
+  })
+})
+
+describe('isSessionClosed', () => {
+  it('US at 01:00 Beijing is still live (12:00 New York)', () => {
+    expect(isSessionClosed('US', '2026-03-10', bj(2026, 3, 11, 1, 0))).toBe(false)
+  })
+
+  it('US at 05:00 Beijing has closed', () => {
+    expect(isSessionClosed('US', '2026-03-10', bj(2026, 3, 11, 5, 0))).toBe(true)
+  })
+
+  it('US at 21:00 Beijing on 3/10: the 3/10 session has not opened', () => {
+    expect(isSessionClosed('US', '2026-03-10', bj(2026, 3, 10, 21, 0))).toBe(false)
+    expect(isSessionClosed('US', '2026-03-09', bj(2026, 3, 10, 21, 0))).toBe(true)
+  })
+
+  it('CN is closed after 15:00 Beijing and live before', () => {
+    expect(isSessionClosed('CN', '2026-03-10', bj(2026, 3, 10, 21, 0))).toBe(true)
+    expect(isSessionClosed('CN', '2026-03-10', bj(2026, 3, 10, 10, 0))).toBe(false)
+  })
+
+  it('a future date is never closed', () => {
+    expect(isSessionClosed('CN', '2026-12-31', bj(2026, 3, 10, 21, 0))).toBe(false)
   })
 })

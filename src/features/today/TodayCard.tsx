@@ -13,14 +13,18 @@ import {
 } from '../../core/domain/questionnaire'
 import { useToday, type TodayMarket } from './useToday'
 import { MarketQuestionnaire } from './MarketQuestionnaire'
+import { NetWorthEntry } from '../ledger/NetWorthEntry'
 
 export function TodayCard({ now, onOpenCalendar }: { now: Date; onOpenCalendar: () => void }) {
   const { t } = useTranslation()
   const data = useToday(now)
   const rules = useLiveQuery(() => db.rules.toArray(), [])
   const [editing, setEditing] = useState<MarketId | null>(null)
+  const [moneyDate, setMoneyDate] = useState<string | null>(null)
 
   if (!data || !rules) return <p className="text-sm text-slate-500">…</p>
+
+  const primaryDate = data.markets[0]?.session.date
 
   return (
     <section className="space-y-3" aria-label={t('today.title')}>
@@ -43,6 +47,20 @@ export function TodayCard({ now, onOpenCalendar }: { now: Date; onOpenCalendar: 
           onSaved={() => setEditing(null)}
         />
       ))}
+
+      {moneyDate ? (
+        <NetWorthEntry date={moneyDate} backfilled={false} onDone={() => setMoneyDate(null)} />
+      ) : (
+        primaryDate && (
+          <button
+            type="button"
+            onClick={() => setMoneyDate(primaryDate)}
+            className="touch-target w-full rounded-lg border border-slate-800 px-4 py-2.5 text-sm text-slate-400 hover:bg-slate-900"
+          >
+            {t('day.enterNetWorth')}
+          </button>
+        )
+      )}
     </section>
   )
 }
