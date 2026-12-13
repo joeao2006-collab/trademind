@@ -42,3 +42,55 @@ describe('getNetWorthOnDate', () => {
     expect(await getNetWorthOnDate('us', '2026-03-01')).toBeNull()
   })
 })
+
+describe('saveNetWorth guardrails', () => {
+  const now = new Date('2026-12-14T12:00:00Z')
+
+  it('accepts a date up to one year back', async () => {
+    const r = await saveNetWorth('2025-12-15', {
+      perAccount: [{ accountId: 'cn', value: 100000 }],
+      now,
+    })
+    expect(r).toEqual({ ok: true, written: 1 })
+  })
+
+  it('rejects a date older than one year', async () => {
+    const r = await saveNetWorth('2025-12-01', {
+      perAccount: [{ accountId: 'cn', value: 100000 }],
+      now,
+    })
+    expect(r.ok).toBe(false)
+    expect(r.error).toBe('too-old')
+  })
+
+  it('rejects a future date', async () => {
+    const r = await saveNetWorth('2027-01-01', {
+      perAccount: [{ accountId: 'cn', value: 100000 }],
+      now,
+    })
+    expect(r.error).toBe('future-date')
+  })
+
+  it('rejects an empty set', async () => {
+    const r = await saveNetWorth('2026-12-14', { perAccount: [], now })
+    expect(r.error).toBe('empty')
+  })
+
+  it('marks a non-today date as backfilled automatically', async () => {
+    await saveNetWorth('2026-12-10', {
+      perAccount: [{ accountId: 'cn', value: 100000 }],
+      now,
+    })
+    const row = await db.netWorthEntries.get(['cn', '2026-12-10'])
+    expect(row?.backfilled).toBe(true)
+  })
+
+  it('does not mark today as backfilled', async () => {
+    await saveNetWorth('2026-12-14', {
+      perAccount: [{ accountId: 'cn', value: 100000 }],
+      now,
+    })
+    const row = await db.netWorthEntries.get(['cn', '2026-12-14'])
+    expect(row?.backfilled).toBe(false)
+  })
+})

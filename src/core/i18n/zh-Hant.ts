@@ -136,6 +136,10 @@ export default {
     addRow: '新增一行',
     nothingToSave: '沒有可儲存的資料。',
     savedRows: '已儲存 {{n}} 筆。',
+    netWorthBackfillHint: '淨值是真實金額，可以補記一年內的任何一天；顏色則不行，因為顏色是事後判斷。',
+    willBeBackfilled: '這不是今天，會標記為「補填」。',
+    netWorthTooOld: '只能補記一年內的淨值。',
+    netWorthFuture: '不能記錄未來的日期。',
   },
   log: {
     title: '淨值日誌',

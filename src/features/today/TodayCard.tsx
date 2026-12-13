@@ -49,7 +49,7 @@ export function TodayCard({ now, onOpenCalendar }: { now: Date; onOpenCalendar: 
       ))}
 
       {moneyDate ? (
-        <NetWorthEntry date={moneyDate} backfilled={false} onDone={() => setMoneyDate(null)} />
+        <NetWorthEntry date={moneyDate} onDone={() => setMoneyDate(null)} />
       ) : (
         primaryDate && (
           <button

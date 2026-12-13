@@ -2,6 +2,7 @@ import { db } from './db'
 import type { EventRow, MarketDayRow, NetWorthRow, RevisionRow } from './schema'
 import type { DayColor, Market } from '../domain/types'
 import { isUnexplained } from '../domain/color'
+import { daysBetween, toDateString } from '../domain/calendar'
 
 const nowIso = () => new Date().toISOString()
 
@@ -201,21 +202,50 @@ export async function setReflection(market: Market, date: string, reflection: st
   }
 }
 
+/** Net worth may be backfilled this far back; it is a real amount, not a judgement. */
+export const NET_WORTH_BACKFILL_DAYS = 365
+
 export interface SaveNetWorthInput {
   perAccount: { accountId: string; value: number }[]
-  backfilled: boolean
+  /**
+   * Optional. When omitted, `backfilled` is derived from the date: anything
+   * other than today counts as backfilled. Callers should not have to remember.
+   */
+  backfilled?: boolean
+  /** Injectable clock, for tests. */
+  now?: Date
 }
 
-export async function saveNetWorth(date: string, input: SaveNetWorthInput): Promise<void> {
+export interface SaveNetWorthResult {
+  ok: boolean
+  error?: 'too-old' | 'future-date' | 'empty'
+  written: number
+}
+
+export async function saveNetWorth(
+  date: string,
+  input: SaveNetWorthInput,
+): Promise<SaveNetWorthResult> {
+  if (input.perAccount.length === 0) return { ok: false, error: 'empty', written: 0 }
+
+  const now = input.now ?? new Date()
+  const today = toDateString(now)
+  if (date > today) return { ok: false, error: 'future-date', written: 0 }
+  if (daysBetween(date, today) > NET_WORTH_BACKFILL_DAYS) {
+    return { ok: false, error: 'too-old', written: 0 }
+  }
+
+  const backfilled = input.backfilled ?? date !== today
   const rows: NetWorthRow[] = input.perAccount.map((entry) => ({
     accountId: entry.accountId,
     date,
     value: entry.value,
     source: 'manual',
-    backfilled: input.backfilled,
+    backfilled,
     updatedAt: nowIso(),
   }))
-  if (rows.length > 0) await db.netWorthEntries.bulkPut(rows)
+  await db.netWorthEntries.bulkPut(rows)
+  return { ok: true, written: rows.length }
 }
 
 export async function getMarketDay(market: Market, date: string): Promise<MarketDayRow | undefined> {

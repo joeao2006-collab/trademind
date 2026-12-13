@@ -10,11 +10,9 @@ import { saveNetWorth } from '../../core/db/days'
  */
 export function NetWorthEntry({
   date,
-  backfilled,
   onDone,
 }: {
   date: string
-  backfilled: boolean
   onDone: () => void
 }) {
   const { t } = useTranslation()
@@ -62,7 +60,8 @@ export function NetWorthEntry({
               const perAccount = accounts
                 .filter((a) => values[a.id] !== undefined && values[a.id] !== '')
                 .map((a) => ({ accountId: a.id, value: Math.round(Number(values[a.id]) * 100) }))
-              await saveNetWorth(date, { perAccount, backfilled })
+              // `backfilled` is derived from the date by saveNetWorth itself.
+              await saveNetWorth(date, { perAccount })
               onDone()
             } finally {
               setSaving(false)

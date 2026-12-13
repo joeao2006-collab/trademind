@@ -90,6 +90,23 @@ Not code — a checkpoint. Collect: recording completion rate per market, median
 
 **Exit:** public repo, installable PWA, docs complete.
 
+## Backlog — principal vs. gains split (founder, 2026-12-14)
+
+Today a deposit increases net worth, which the curve shows as growth. That is
+wrong: a deposit is **new principal**, not a gain. TWR already neutralizes the
+*return* distortion via cash flows, but the app never shows the split, so the
+founder cannot see "how much of my balance is money I put in vs. money I made".
+
+Plan (after M3):
+- Track `initialCapital` per account (already in the schema) plus all cash flows.
+- Derive, per account: **principal = initial + cumulative deposits − withdrawals**;
+  **gains = current net worth − principal**.
+- Show the split on the analytics page (a stacked bar or two lines) and in the
+  net-worth log.
+- Requires reliable cash-flow entry; currently `cashFlows` exists but has no UI.
+- Inter-account transfers must be recorded as a linked pair (`transferGroupId`,
+  already in the schema) so moving money is not counted as a deposit + withdrawal.
+
 ## M5+ — Extensions (not committed)
 - Capacitor Android build / Play Store
 - Broker CSV importers

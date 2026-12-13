@@ -65,24 +65,37 @@ function NetWorthBackfill({
   const { t } = useTranslation()
   const [date, setDate] = useState(dates[0])
   const [values, setValues] = useState<Record<string, string>>({})
+  const [error, setError] = useState<string | null>(null)
+
+  const today = dates[0]
+  const oneYearAgo = (() => {
+    const d = new Date(`${today}T12:00:00Z`)
+    d.setUTCFullYear(d.getUTCFullYear() - 1)
+    return d.toISOString().slice(0, 10)
+  })()
 
   return (
     <section className="space-y-3 rounded-lg bg-slate-900 p-4">
       <h3 className="text-sm font-medium text-slate-200">{t('review.netWorth')}</h3>
+      <p className="text-xs text-slate-500">{t('review.netWorthBackfillHint')}</p>
+
       <label className="block">
         <span className="text-xs text-slate-500">{t('review.date')}</span>
-        <select
+        <input
+          type="date"
           value={date}
-          onChange={(e) => setDate(e.target.value)}
+          min={oneYearAgo}
+          max={today}
+          onChange={(e) => {
+            setDate(e.target.value)
+            setError(null)
+          }}
           className="mt-1 w-full rounded-lg bg-slate-950 px-3 py-2 text-sm"
-        >
-          {dates.map((d) => (
-            <option key={d} value={d}>
-              {d}
-            </option>
-          ))}
-        </select>
+        />
       </label>
+
+      {date !== today && <p className="text-[11px] text-sky-400">{t('review.willBeBackfilled')}</p>}
+
       {accounts.map((acc) => (
         <label key={acc.id} className="block">
           <span className="text-xs text-slate-500">
@@ -98,15 +111,28 @@ function NetWorthBackfill({
           />
         </label>
       ))}
+
+      {error && <p className="text-xs text-red-400">{error}</p>}
+
       <button
         type="button"
         onClick={async () => {
           const perAccount = accounts
             .filter((a) => values[a.id])
             .map((a) => ({ accountId: a.id, value: Math.round(Number(values[a.id]) * 100) }))
-          if (perAccount.length === 0) return
-          await saveNetWorth(date, { perAccount, backfilled: true })
+          const result = await saveNetWorth(date, { perAccount })
+          if (!result.ok) {
+            setError(
+              result.error === 'too-old'
+                ? t('review.netWorthTooOld')
+                : result.error === 'future-date'
+                  ? t('review.netWorthFuture')
+                  : t('review.nothingToSave'),
+            )
+            return
+          }
           setValues({})
+          setError(null)
           onNotice(t('review.saved'))
         }}
         className="touch-target rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white"

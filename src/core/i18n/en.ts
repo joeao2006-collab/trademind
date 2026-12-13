@@ -136,6 +136,10 @@ export default {
     addRow: 'Add row',
     nothingToSave: 'Nothing to save.',
     savedRows: 'Saved {{n}} rows.',
+    netWorthBackfillHint: 'Net worth is a real amount, so it can be backfilled up to a year. Colors cannot — a color is a judgement made after the fact.',
+    willBeBackfilled: 'Not today — this will be marked as backfilled.',
+    netWorthTooOld: 'Net worth can only be backfilled within a year.',
+    netWorthFuture: 'You cannot record a future date.',
   },
   log: {
     title: 'Net worth log',
