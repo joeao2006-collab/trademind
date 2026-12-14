@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildMarketAnalytics, tradingDays } from './buildAnalytics'
+import { analyticsRange, buildMarketAnalytics, tradingDays } from './buildAnalytics'
 import type { BenchmarkValueRow, MarketDayRow, NetWorthRow } from '../../core/db/schema'
 
 const nw = (date: string, value: number, accountId = 'cn'): NetWorthRow => ({
@@ -48,6 +48,26 @@ describe('tradingDays', () => {
   it('excludes CN holidays', () => {
     const days = tradingDays('CN', '2026-10-01', '2026-10-02')
     expect(days).toEqual([])
+  })
+})
+
+describe('analyticsRange', () => {
+  it('ends on the device local date, not the UTC date', () => {
+    // The instant is built from local components, so its local date is always
+    // the 14th. It must be read back the same way: in any zone east of UTC,
+    // slicing the UTC date at 00:30 local would return the 13th.
+    const now = new Date(2026, 11, 14, 0, 30)
+    expect(analyticsRange([], [], now).to).toBe('2026-12-14')
+  })
+
+  it('starts at the earliest record', () => {
+    const now = new Date(2026, 11, 14, 12, 0)
+    expect(analyticsRange([nw('2026-03-06', 100)], [], now).from).toBe('2026-03-06')
+  })
+
+  it('falls back to today when there are no records', () => {
+    const now = new Date(2026, 11, 14, 12, 0)
+    expect(analyticsRange([], [], now)).toEqual({ from: '2026-12-14', to: '2026-12-14' })
   })
 })
 

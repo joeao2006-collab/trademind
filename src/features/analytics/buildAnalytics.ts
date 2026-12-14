@@ -1,5 +1,6 @@
 import { HOLIDAY_CONFIG } from '../../core/calendar/holidays'
 import { isTradingDay } from '../../core/domain/calendar'
+import { localDateString } from '../../core/domain/dates'
 import type { MarketId } from '../../core/calendar/markets'
 import { denseSeries } from '../../core/domain/attribution'
 import type { DayColor } from '../../core/domain/types'
@@ -89,7 +90,9 @@ export function analyticsRange(
     ...netWorth.map((n) => n.date),
     ...marketDays.map((d) => d.date),
   ].sort()
-  const to = now.toISOString().slice(0, 10)
+  // The device's local "today", matching the rest of the UI. Using the UTC
+  // date would drop today for anyone east of UTC after local midnight.
+  const to = localDateString(now)
   const from = dates[0] ?? to
   return { from, to }
 }

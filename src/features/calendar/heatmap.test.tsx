@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { initI18n } from '../../core/i18n'
 import { seedDefaults } from '../../core/db/seed'
 import { saveMarketDay } from '../../core/db/days'
+import { zonedWallTimeToInstant } from '../../core/calendar/markets'
 import { Heatmap } from './Heatmap'
 
 import { db as singleton } from '../../core/db/db'
@@ -15,7 +16,8 @@ beforeEach(async () => {
   await seedDefaults(singleton)
 })
 
-const NOW = new Date(2026, 2, 10, 12, 0)
+// 12:00 Beijing on 2026-03-10 — an absolute instant, independent of the host zone.
+const NOW = zonedWallTimeToInstant('Asia/Shanghai', 2026, 3, 10, 12 * 60)
 
 describe('Heatmap', () => {
   it('renders a cell per day of the year for the default market', async () => {

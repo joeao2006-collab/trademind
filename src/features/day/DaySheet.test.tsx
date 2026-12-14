@@ -6,6 +6,7 @@ import { seedDefaults } from '../../core/db/seed'
 import { saveMarketDay } from '../../core/db/days'
 import { db } from '../../core/db/db'
 import { useDayCell } from '../calendar/useCalendar'
+import { zonedWallTimeToInstant } from '../../core/calendar/markets'
 import { DaySheet } from './DaySheet'
 
 function Harness({ date, now }: { date: string; now: Date }) {
@@ -14,7 +15,9 @@ function Harness({ date, now }: { date: string; now: Date }) {
   return <DaySheet cell={cell} onClose={() => {}} />
 }
 
-const NOW = new Date(2026, 2, 10, 12, 0) // 2026-03-10 12:00 Beijing
+// An absolute instant: 12:00 Beijing on 2026-03-10. Built from the market zone,
+// not the machine's local time, so the test behaves identically in CI (UTC).
+const NOW = zonedWallTimeToInstant('Asia/Shanghai', 2026, 3, 10, 12 * 60)
 
 beforeEach(async () => {
   await initI18n('zh-Hant')

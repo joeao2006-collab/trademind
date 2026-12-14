@@ -9,8 +9,10 @@ import { AnalyticsPage } from '../features/analytics/AnalyticsPage'
 import { WeeklyReview } from '../features/review/WeeklyReview'
 import { Heatmap } from '../features/calendar/Heatmap'
 import { NetWorthLog } from '../features/ledger/NetWorthLog'
+import { zonedWallTimeToInstant } from '../core/calendar/markets'
 
-const NOW = new Date(2026, 11, 14, 12, 0)
+// 12:00 Beijing on 2026-12-14 — absolute, independent of the host time zone.
+const NOW = zonedWallTimeToInstant('Asia/Shanghai', 2026, 12, 14, 12 * 60)
 
 beforeEach(async () => {
   await initI18n('zh-Hant')

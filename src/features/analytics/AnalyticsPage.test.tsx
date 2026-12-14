@@ -4,9 +4,11 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { initI18n } from '../../core/i18n'
 import { seedDefaults } from '../../core/db/seed'
 import { db } from '../../core/db/db'
+import { zonedWallTimeToInstant } from '../../core/calendar/markets'
 import { AnalyticsPage } from './AnalyticsPage'
 
-const NOW = new Date(2026, 2, 10, 12, 0)
+// 12:00 Beijing on 2026-03-10 — absolute, so CI (UTC) matches a dev machine.
+const NOW = zonedWallTimeToInstant('Asia/Shanghai', 2026, 3, 10, 12 * 60)
 
 beforeEach(async () => {
   await initI18n('zh-Hant')

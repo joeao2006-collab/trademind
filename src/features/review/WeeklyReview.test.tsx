@@ -13,6 +13,9 @@ beforeEach(async () => {
   await seedDefaults(db)
 })
 
+// Local 2026-12-14 01:40. Constructed from local components on purpose: the
+// date input uses the *device* local calendar, so this instant is 2026-12-14 in
+// every host time zone and the assertions hold under CI (UTC) as well.
 const NOW = new Date(2026, 11, 14, 1, 40) // local 2026-12-14
 
 describe('WeeklyReview net worth date input', () => {
