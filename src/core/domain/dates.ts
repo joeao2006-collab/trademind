@@ -16,24 +16,27 @@ function pad(n: number): string {
   return String(n).padStart(2, '0')
 }
 
-let dateFormatter: Intl.DateTimeFormat | null = null
-let dateTimeFormatter: Intl.DateTimeFormat | null = null
+const dateFormatters = new Map<string, Intl.DateTimeFormat>()
+const dateTimeFormatters = new Map<string, Intl.DateTimeFormat>()
 
 function formatter(zone: string): Intl.DateTimeFormat {
-  if (!dateFormatter) {
-    dateFormatter = new Intl.DateTimeFormat('en-US', {
+  let fmt = dateFormatters.get(zone)
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-US', {
       timeZone: zone,
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
     })
+    dateFormatters.set(zone, fmt)
   }
-  return dateFormatter
+  return fmt
 }
 
 function withTimeFormatter(zone: string): Intl.DateTimeFormat {
-  if (!dateTimeFormatter) {
-    dateTimeFormatter = new Intl.DateTimeFormat('en-US', {
+  let fmt = dateTimeFormatters.get(zone)
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-US', {
       timeZone: zone,
       year: 'numeric',
       month: '2-digit',
@@ -42,8 +45,9 @@ function withTimeFormatter(zone: string): Intl.DateTimeFormat {
       minute: '2-digit',
       hourCycle: 'h23',
     })
+    dateTimeFormatters.set(zone, fmt)
   }
-  return dateTimeFormatter
+  return fmt
 }
 
 function partsOf(fmt: Intl.DateTimeFormat, instant: Date): Record<string, string> {

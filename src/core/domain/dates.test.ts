@@ -33,6 +33,14 @@ describe('localDateString (app calendar = UTC+8)', () => {
     expect(APP_ZONE).toBe('Asia/Shanghai')
     expect(zonedDateString(new Date('2026-12-13T16:30:00Z'), APP_ZONE)).toBe('2026-12-14')
   })
+
+  it('caches per zone, so two zones never share a formatter', () => {
+    // 16:30 UTC is the 14th in Shanghai but still the 13th in New York.
+    const d = new Date('2026-12-13T16:30:00Z')
+    expect(zonedDateString(d, 'Asia/Shanghai')).toBe('2026-12-14')
+    expect(zonedDateString(d, 'America/New_York')).toBe('2026-12-13')
+    expect(zonedDateString(d, 'Asia/Shanghai')).toBe('2026-12-14')
+  })
 })
 
 describe('appYear / appMonth', () => {
