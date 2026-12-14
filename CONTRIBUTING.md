@@ -14,8 +14,8 @@ npm run dev        # http://localhost:5173
 Other commands: `npm run test` (watch), `npm run test:run`, `npm run typecheck`,
 `npm run lint`, `npm run build`.
 
-> Status: **M1 complete** — domain core, persistence, and a placeholder UI.
-> See `docs/ROADMAP.md` for what comes next.
+> Status: **v0.1.0** — daily ritual, heatmaps, weekly review, curves and
+> attribution are implemented. See `docs/ROADMAP.md` for what comes next.
 
 ## Ground rules
 

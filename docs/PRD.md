@@ -1,8 +1,8 @@
 # PRD — TradeMind
 
-- **Status:** Draft v0.2 — per-market model (decided, implementation pending)
+- **Status:** v0.1.0 released — per-market model implemented
 - **Owner:** project founder
-- **Last updated:** 2026-12-13
+- **Last updated:** 2026-12-14
 
 ## 1. Problem
 

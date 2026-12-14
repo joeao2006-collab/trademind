@@ -49,7 +49,7 @@ Milestones are gates, not dates. Each milestone ends with a usable artifact and 
 - [x] Streaks: primary = consecutive recorded (red does not break); secondary = all-green; coverage ratio
 - [x] `navigator.storage.persist()` at startup
 - [x] Migrate v1 → v2 data (ambiguous rows flagged, excluded from attribution)
-- [ ] Export reminder UI + import pre-snapshot (helpers exist; UI pending)
+- [x] Export reminder UI + import pre-snapshot (`BackupPanel`, `persistence.ts`)
 - [ ] Pause (travel/illness) UI
 
 **Exit met:** 178 tests green; revisions and passive violations covered; v1→v2 migration tested.

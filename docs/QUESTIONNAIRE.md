@@ -1,7 +1,7 @@
 # Questionnaire & Color Rules — TradeMind
 
-- **Status:** Draft v0.2 — per-market model (decided, implementation pending)
-- **Last updated:** 2026-12-13
+- **Status:** v0.1.0 released — per-market model implemented
+- **Last updated:** 2026-12-14
 
 ## 1. What this is (and is not)
 
