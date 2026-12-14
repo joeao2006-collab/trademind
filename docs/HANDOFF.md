@@ -31,7 +31,7 @@
 - 發布後優先項（見 `docs/ROADMAP.md` Backlog）：事件級結果主指標、跨市合併主結論、持倉圓餅圖、週匯率、pause UI。
 
 ### 驗證狀態
-`405 tests passed (host UTC+8 + TZ=UTC) · tsc OK · eslint OK · build OK`
+`406 tests passed (host UTC+8 + TZ=UTC) · tsc OK · eslint OK · build OK`
 
 ---
 
