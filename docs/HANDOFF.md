@@ -5,6 +5,33 @@
 
 ---
 
+## 2026-12-15 · 網站上線（GitHub Pages）
+
+### 1. 剛完成了什麼
+- **Pages 已啟用**（repo Settings → Pages → Source = GitHub Actions）。
+- **部署成功**：重跑 Deploy workflow 後 `build` 與 `deploy` 皆 success。
+- **線上網址**：<https://joeao2006-collab.github.io/trademind/>（HTTP 200，所有資源與 service worker 皆可載入）。
+- **manifest 修正**：`lang` 由預設 `en` 改為 `zh-Hant`（app 預設語言）。
+- README 加上線上網址（中英雙語）。
+
+### 2. 核心類名與函式名（速查）
+- 時間：`APP_ZONE`, `localDateString`, `zonedDateString`, `appDateTimeString`, `appYear`, `appMonth`
+- 日曆（純 UTC）：`toDateString`, `datesOfYear`, `addDays`, `daysBetween`
+- 交易日：`resolveTargetSession`, `isSessionClosed`, `computePromptness`
+- 顏色/問卷：`deriveDayState`, `applyOverride`, `isUnexplained`, `deriveQuestionnaireOutcome`
+- 報酬/歸因：`computeTWR`, `twrSeries`, `splitPrincipalAndGains`, `aggregateAttribution`, `MIN_SAMPLE_N=30`
+- 持久層：`TradeMindDB`, `db`, `saveMarketDay`, `overrideColor`, `saveNetWorth`, `saveCashFlow`, `saveTransfer`
+
+### 3. 接下來準備做哪一步
+- **7 天真實使用試驗（M2.75）**：先補 `submitDurationMs` 寫入，否則拿不到提交時長數據。
+- 功能缺口（代碼確認未實作）：直接紅/黃逃生艙 UI、pause UI、規則編輯器、語言切換、持倉圓餅圖、週匯率、反思筆記/事件 tags。
+- 文檔不一致：`QUESTIONNAIRE.md:168` 寫「淨值補填 7 天」，代碼是 365 天。
+
+### 驗證狀態
+`406 tests passed (host UTC+8 + TZ=UTC) · tsc OK · eslint OK · build OK · deploy success · site 200`
+
+---
+
 ## 2026-12-14 · 全 app 日曆固定 UTC+8
 
 ### 1. 剛完成了什麼

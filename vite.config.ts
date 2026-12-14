@@ -14,6 +14,7 @@ export default defineConfig({
         name: 'TradeMind',
         short_name: 'TradeMind',
         description: 'A local-first trading discipline journal.',
+        lang: 'zh-Hant',
         theme_color: '#0f172a',
         background_color: '#0f172a',
         display: 'standalone',
