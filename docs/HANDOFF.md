@@ -5,6 +5,39 @@
 
 ---
 
+## 2026-12-14 · 已發布至 GitHub
+
+### 1. 剛完成了什麼
+- **發布前檢查**：無 secrets、未追蹤 `dist`/`node_modules`、git 歷史 687K、CI/deploy/issue templates 齊全、build 通過。
+- **文檔對齊**（`f293c91`）：測試數 379→397、PRD/QUESTIONNAIRE 狀態改為已發布、ROADMAP 勾選匯出提醒、CONTRIBUTING 狀態、移除契約文件的過時 HEAD。
+- **作者身份改寫**：25 個 commit 全部改為 `joeao2006-collab <248319468+joeao2006-collab@users.noreply.github.com>`；三個 tag 一併改寫；本機 git config 已設定。
+- **推送成功**：`https://github.com/joeao2006-collab/trademind`（public），main + 3 tags 已上傳；CI 與 Pages workflow 已觸發。
+
+### 2. 核心類名與函式名（速查）
+- 型別：`Market`, `DayColor`, `DayState`, `Rule`, `BucketStats`
+- 顏色：`deriveDayState`, `applyOverride`, `isUnexplained`
+- 問卷：`deriveQuestionnaireOutcome`, `constraintsForState`
+- 交易日：`resolveTargetSession`, `isSessionClosed`, `computePromptness`
+- 報酬：`computeTWR`, `twrSeries`, `splitPrincipalAndGains`, `bucketFlowsToCalendar`
+- 歸因：`aggregateAttribution`, `denseSeries`, `effectiveSampleSize`, `MIN_SAMPLE_N=30`
+- 持久層：`TradeMindDB`, `db`, `saveMarketDay`, `overrideColor`, `saveNetWorth`, `saveCashFlow`, `saveTransfer`, `exportDatabase`, `importDatabase`
+- 元件：`TodayCard`, `MarketQuestionnaire`, `Heatmap`, `DaySheet`, `AnalyticsPage`, `WeeklyReview`, `CashFlowPanel`, `DateField`
+
+> 完整契約見 `docs/ARCHITECTURE_CONTRACT.md`。
+
+### 3. 接下來準備做哪一步
+- **確認 CI/Pages 綠燈**；到 repo Settings → Pages 把 Source 設為 **GitHub Actions**（否則 deploy job 無 Pages 站台可發布）。
+- 可選：清理本機 `refs/original/`（改寫前的舊歷史，不會推送）。
+- 發布後優先項（見 `docs/ROADMAP.md` Backlog）：
+  - 事件級結果作為歸因主指標
+  - 跨市合併主結論 + 分市場 drill-down
+  - 持倉圓餅圖、週匯率輸入、pause UI
+
+### 驗證狀態
+`397 tests passed · tsc OK · eslint OK · build OK`
+
+---
+
 ## 2026-12-14 · 首次發布準備完成
 
 ### 1. 剛完成了什麼
