@@ -53,7 +53,10 @@ First public release. A local-first, per-market trading-discipline journal.
 - Traditional Chinese and English UI with a key-parity test.
 
 ### Notes
-- 400 tests pass; typecheck, lint, build and PWA generation verified.
+- 405 tests pass; typecheck, lint, build and PWA generation verified.
+- The app calendar and every displayed date/time are fixed to UTC+8
+  (`Asia/Shanghai`), independent of the device time zone; market sessions keep
+  their own zones.
 - Schema v2 with a v1→v2 migration; ambiguous v1 rows are flagged and excluded
   from per-market attribution rather than duplicated across markets.
 - Design documentation and decision records live in `docs/`.

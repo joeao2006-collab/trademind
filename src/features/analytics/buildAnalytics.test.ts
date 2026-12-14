@@ -52,11 +52,10 @@ describe('tradingDays', () => {
 })
 
 describe('analyticsRange', () => {
-  it('ends on the device local date, not the UTC date', () => {
-    // The instant is built from local components, so its local date is always
-    // the 14th. It must be read back the same way: in any zone east of UTC,
-    // slicing the UTC date at 00:30 local would return the 13th.
-    const now = new Date(2026, 11, 14, 0, 30)
+  it('ends on the app UTC+8 date, not the UTC date', () => {
+    // 16:30 UTC on the 13th is already the 14th in UTC+8. Using the UTC date
+    // would end the series a day early.
+    const now = new Date('2026-12-13T16:30:00Z')
     expect(analyticsRange([], [], now).to).toBe('2026-12-14')
   })
 

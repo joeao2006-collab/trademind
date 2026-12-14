@@ -1,19 +1,92 @@
 /**
  * Date helpers for user-facing date inputs.
  *
- * These use the **device's local calendar**, which is what a `<input type=date>`
- * and a person looking at a calendar expect. Do not reuse the market-session
- * helpers here: those are for deciding which trading session to record, which
- * is a different question.
+ * The app has **one fixed calendar: UTC+8** (Asia/Shanghai), regardless of the
+ * device's time zone. "Today", the date pickers, the week start, the analytics
+ * range and every displayed timestamp all use it, so two people in different
+ * zones (or a CI runner in UTC) see the same day. Do not use the device zone
+ * here. Market *sessions* are a separate question and keep their own zones
+ * (`core/calendar/markets.ts`).
  */
+
+/** The app's single calendar zone. Fixed; never the device's. */
+export const APP_ZONE = 'Asia/Shanghai'
 
 function pad(n: number): string {
   return String(n).padStart(2, '0')
 }
 
-/** Local calendar date of an instant, e.g. `2026-12-14`. */
+let dateFormatter: Intl.DateTimeFormat | null = null
+let dateTimeFormatter: Intl.DateTimeFormat | null = null
+
+function formatter(zone: string): Intl.DateTimeFormat {
+  if (!dateFormatter) {
+    dateFormatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    })
+  }
+  return dateFormatter
+}
+
+function withTimeFormatter(zone: string): Intl.DateTimeFormat {
+  if (!dateTimeFormatter) {
+    dateTimeFormatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+  }
+  return dateTimeFormatter
+}
+
+function partsOf(fmt: Intl.DateTimeFormat, instant: Date): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const p of fmt.formatToParts(instant)) out[p.type] = p.value
+  return out
+}
+
+/** Calendar date (`YYYY-MM-DD`) of an instant in `zone` (default: the app zone). */
+export function zonedDateString(instant: Date, zone = APP_ZONE): string {
+  const p = partsOf(formatter(zone), instant)
+  return `${p.year}-${p.month}-${p.day}`
+}
+
+/** Date and minute (`YYYY-MM-DD HH:mm`) of an instant in `zone`. */
+export function zonedDateTimeString(instant: Date, zone = APP_ZONE): string {
+  const p = partsOf(withTimeFormatter(zone), instant)
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`
+}
+
+/**
+ * Calendar date of an instant in the app's fixed UTC+8 zone, e.g. `2026-12-14`.
+ *
+ * Named `localDateString` for historical reasons; "local" now means the app's
+ * zone, not the device's.
+ */
 export function localDateString(instant: Date): string {
-  return `${instant.getFullYear()}-${pad(instant.getMonth() + 1)}-${pad(instant.getDate())}`
+  return zonedDateString(instant, APP_ZONE)
+}
+
+/** Date + minute of an instant in the app's fixed UTC+8 zone. */
+export function appDateTimeString(instant: Date): string {
+  return zonedDateTimeString(instant, APP_ZONE)
+}
+
+/** Year of an instant in the app's fixed UTC+8 zone. */
+export function appYear(instant: Date): number {
+  return Number(zonedDateString(instant, APP_ZONE).slice(0, 4))
+}
+
+/** Month (1–12) of an instant in the app's fixed UTC+8 zone. */
+export function appMonth(instant: Date): number {
+  return Number(zonedDateString(instant, APP_ZONE).slice(5, 7))
 }
 
 /** Shift a `YYYY-MM-DD` string by whole calendar days. */
@@ -40,9 +113,9 @@ export interface DateWindow {
 
 /**
  * The window a net-worth backfill date may fall in: from one year ago through
- * today, in the device's local calendar.
+ * today, in the app's fixed UTC+8 calendar.
  *
- * `max` is the local "today" rather than a server date, so the picker is never
+ * `max` is the UTC+8 "today" rather than a server date, so the picker is never
  * locked out when the device clock is ahead of the machine that computed it.
  */
 export function netWorthDateWindow(now: Date, yearsBack = 1): DateWindow {

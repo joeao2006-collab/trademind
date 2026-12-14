@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../core/db/db'
 import { exportDatabase, importDatabase } from '../../core/db/exportImport'
 import { getExportStatus, markExported } from '../../core/db/persistence'
+import { appDateTimeString, zonedDateString } from '../../core/domain/dates'
 
 type Notice = { kind: 'ok' | 'error'; text: string } | null
 
@@ -41,7 +42,7 @@ export function BackupPanel() {
       const snapUrl = URL.createObjectURL(snapBlob)
       const a = document.createElement('a')
       a.href = snapUrl
-      a.download = `trademind-before-import-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`
+      a.download = `trademind-before-import-${appDateTimeString(new Date()).replace(/[: ]/g, '-')}.json`
       a.click()
       URL.revokeObjectURL(snapUrl)
 
@@ -64,7 +65,7 @@ export function BackupPanel() {
       {status && (
         <p className="text-xs text-slate-500">
           {status.lastExportAt
-            ? t('settings.lastExported', { when: status.lastExportAt.slice(0, 10) })
+            ? t('settings.lastExported', { when: zonedDateString(new Date(status.lastExportAt)) })
             : t('settings.neverExported')}
         </p>
       )}

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { coverage } from '../../core/domain/streaks'
+import { appMonth, appYear } from '../../core/domain/dates'
+import { firstWeekdayOfMonth } from '../../core/domain/calendar'
 import type { DayState } from '../../core/domain/types'
 import type { DayCell } from '../../core/calendar/dayCell'
 import { useCalendar, type CalendarView } from './useCalendar'
@@ -52,12 +54,12 @@ export function Heatmap({
   const { t } = useTranslation()
   const [view, setView] = useState<CalendarView>('CN')
   const [mode, setMode] = useState<ViewMode>('year')
-  const [month, setMonth] = useState(() => now.getMonth() + 1)
-  const [year, setYear] = useState(() => now.getFullYear())
+  const [month, setMonth] = useState(() => appMonth(now))
+  const [year, setYear] = useState(() => appYear(now))
   const data = useCalendar(view, year, now)
 
   // Years from the first tracked year through this year, plus one ahead.
-  const thisYear = now.getFullYear()
+  const thisYear = appYear(now)
   const years = Array.from({ length: thisYear + 1 - 2025 + 1 }, (_, i) => 2025 + i)
 
   return (
@@ -237,7 +239,7 @@ function MonthGrid({
   onSelect: (date: string) => void
 }) {
   const { t } = useTranslation()
-  const leading = new Date(year, month - 1, 1).getDay()
+  const leading = firstWeekdayOfMonth(year, month)
   const list = [...cells.values()]
     .filter((c) => c.date.startsWith(`${year}-${String(month).padStart(2, '0')}`))
     .sort((a, b) => a.date.localeCompare(b.date))

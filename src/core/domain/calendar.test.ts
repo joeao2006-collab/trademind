@@ -14,8 +14,12 @@ import {
 } from './calendar'
 
 describe('toDateString', () => {
+  it('reads the UTC calendar date, so it is host-zone independent', () => {
+    expect(toDateString(new Date('2026-01-05T12:00:00Z'))).toBe('2026-01-05')
+  })
+
   it('zero-pads month and day', () => {
-    expect(toDateString(new Date(2026, 0, 5))).toBe('2026-01-05')
+    expect(toDateString(new Date('2026-01-05T00:00:00Z'))).toBe('2026-01-05')
   })
 })
 

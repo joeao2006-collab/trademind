@@ -128,6 +128,7 @@ Per-market heatmap + curves + attribution report (with sample counts).
 
 - **Which cell to record:** not a configurable clock. For each market, the target is **the most recently closed trading session**. At 21:00 Beijing this means A-shares = today, US = yesterday. This is DST-proof and needs no user tuning.
 - **Market time zones:** fixed per market (`Asia/Shanghai`, `America/New_York`), never the device timezone.
+- **App calendar and all displayed dates/times:** fixed to **UTC+8** (`Asia/Shanghai`), never the device timezone. "Today", the date pickers, the week start, the analytics range and revision/export timestamps all use it.
 - **Backfilled:** a market-day is `backfilled` only if recorded **more than 24h after that market's close**, not after any day boundary. Recording A-shares at 21:00 (≈6h after close) and US the next morning (≈5h after close) are both on time.
 - **Revisions:** the first submission is immutable as the analysis record; edits append revisions. Beyond a configurable window the day is frozen and only a reflection note may be added.
 - **Markets tracked:** CN and US. Each market has its own calendar and color.

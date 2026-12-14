@@ -82,13 +82,20 @@ type ColorBuckets = Partial<Record<DayColor, BucketStats>>
 | `monthDates` / `daysInMonth` | `(year, month) => string[]` / `(year, month) => number` |
 | `firstWeekdayOfMonth` / `dayOfMonth` | `(year, month) => number` / `(date) => number` |
 
-### dates.ts — 使用者日期輸入（本地日曆）
-| 函式 | 簽名 |
+### dates.ts — 使用者日期輸入（**固定 UTC+8 日曆**）
+| 常數 / 函式 | 值 / 簽名 |
 | --- | --- |
-| `localDateString` | `(instant: Date) => string` |
+| `APP_ZONE` | `'Asia/Shanghai'` |
+| `zonedDateString` | `(instant, zone = APP_ZONE) => string` |
+| `zonedDateTimeString` | `(instant, zone = APP_ZONE) => string` |
+| `localDateString` | `(instant) => string`（= `zonedDateString(instant, APP_ZONE)`） |
+| `appDateTimeString` | `(instant) => string`（`YYYY-MM-DD HH:mm`） |
+| `appYear` / `appMonth` | `(instant) => number` |
 | `shiftDate` / `shiftYear` | `(date, n) => string` |
 | `netWorthDateWindow` | `(now, yearsBack = 1) => DateWindow` |
 | `clampDate` | `(date, window: DateWindow) => string` |
+
+**日曆規則：** 全 app 只有一個日曆 = **UTC+8**。`localDateString` 名稱中的 “local” 指 app 時區，**不是裝置時區**。日曆算術（`toDateString`、`datesOfYear`、`addDays`、`daysBetween`、`daysInMonth`、`monthDates`、`firstWeekdayOfMonth`）全部以 **UTC** 運算，與主機時區無關。
 
 ### twr.ts — 時間加權報酬
 | 函式 | 簽名 |
@@ -155,6 +162,10 @@ type ColorBuckets = Partial<Record<DayColor, BucketStats>>
 | `computePromptness` | `(recordedAt, sessionClosedAt, graceHours) => Promptness` |
 
 **時區規則：** CN = `Asia/Shanghai`（09:30–15:00）；US = `America/New_York`（09:30–16:00）。**不使用裝置時區，不使用可調日界。**
+
+**兩層時間：**
+1. **市場交易時段** — 依各市場 IANA 時區（美股收盤 = 北京時間夏令 04:00 / 冬令 05:00）。
+2. **app 日曆與顯示** — 一律 **UTC+8**：`localDateString`、日期選擇器、週起始、分析範圍、修訂/匯出時間顯示。
 
 ### dayCell.ts
 `buildDayCell(input: DayCellInput) => DayCell`

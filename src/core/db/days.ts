@@ -2,7 +2,8 @@ import { db } from './db'
 import type { EventRow, MarketDayRow, NetWorthRow, RevisionRow } from './schema'
 import type { DayColor, Market } from '../domain/types'
 import { isUnexplained } from '../domain/color'
-import { daysBetween, toDateString } from '../domain/calendar'
+import { daysBetween } from '../domain/calendar'
+import { localDateString } from '../domain/dates'
 
 const nowIso = () => new Date().toISOString()
 
@@ -200,7 +201,8 @@ export async function saveNetWorth(
   if (input.perAccount.length === 0) return { ok: false, error: 'empty', written: 0 }
 
   const now = input.now ?? new Date()
-  const today = toDateString(now)
+  // "Today" is the app's fixed UTC+8 calendar date, not the device's.
+  const today = localDateString(now)
   if (date > today) return { ok: false, error: 'future-date', written: 0 }
   if (daysBetween(date, today) > NET_WORTH_BACKFILL_DAYS) {
     return { ok: false, error: 'too-old', written: 0 }

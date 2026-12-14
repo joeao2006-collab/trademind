@@ -25,7 +25,7 @@ The hardest part of trading is not knowing what to do. It is doing it. TradeMind
 
 **First release (v0.1.0).** Per-market tracking, the daily questionnaire, the
 365-day heatmap, weekly review (net worth, benchmarks, holdings), return curves
-and sample-guarded attribution are implemented. 400 tests pass. See
+and sample-guarded attribution are implemented. 405 tests pass. See
 [`docs/ROADMAP.md`](docs/ROADMAP.md) for what is next.
 
 ```bash
@@ -77,7 +77,7 @@ MIT — see [`LICENSE`](LICENSE).
 
 ## 狀態
 
-**初版（v0.1.0）。** 分市場追蹤、每日問卷、365 天熱力圖、週檢視（淨值、基準、持倉）、收益曲線與樣本把關的歸因分析皆已完成，400 個測試通過。後續規劃見 [`docs/ROADMAP.md`](docs/ROADMAP.md)。
+**初版（v0.1.0）。** 分市場追蹤、每日問卷、365 天熱力圖、週檢視（淨值、基準、持倉）、收益曲線與樣本把關的歸因分析皆已完成，405 個測試通過。後續規劃見 [`docs/ROADMAP.md`](docs/ROADMAP.md)。
 
 ```bash
 npm ci

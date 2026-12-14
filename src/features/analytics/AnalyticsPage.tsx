@@ -11,6 +11,7 @@ import {
   YAxis,
 } from 'recharts'
 import { db } from '../../core/db/db'
+import { appYear } from '../../core/domain/dates'
 import type { MarketId } from '../../core/calendar/markets'
 import { MIN_SAMPLE_N, aggregateAttribution, type Horizon } from '../../core/domain/attribution'
 import { carryForward, coverageRatio, periodReturns, type Granularity } from '../../core/domain/series'
@@ -31,7 +32,7 @@ export function AnalyticsPage({ now }: { now: Date }) {
   const [market, setMarket] = useState<MarketId>('CN')
   const [granularity, setGranularity] = useState<Granularity>('month')
   const [horizon, setHorizon] = useState<Horizon>(5)
-  const [year, setYear] = useState(() => now.getFullYear())
+  const [year, setYear] = useState(() => appYear(now))
   const [monthFilter, setMonthFilter] = useState<number | 'all'>('all')
 
   const netWorth = useLiveQuery(() => db.netWorthEntries.toArray(), [])
@@ -79,9 +80,9 @@ export function AnalyticsPage({ now }: { now: Date }) {
   }, [netWorth, marketDays, benchmarkValues, primary, market, accountId, now, year, monthFilter])
 
   const years = useMemo(() => {
-    if (!netWorth) return [now.getFullYear()]
+    if (!netWorth) return [appYear(now)]
     const ys = new Set(netWorth.map((n) => Number(n.date.slice(0, 4))))
-    ys.add(now.getFullYear())
+    ys.add(appYear(now))
     return [...ys].sort()
   }, [netWorth, now])
 

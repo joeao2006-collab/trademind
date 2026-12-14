@@ -8,6 +8,7 @@ import {
   getRevisionHistory,
   overrideColor,
 } from '../../core/db/days'
+import { appDateTimeString } from '../../core/domain/dates'
 import type { DayColor, Market } from '../../core/domain/types'
 import type { DayCell } from '../../core/calendar/dayCell'
 
@@ -128,7 +129,7 @@ export function DaySheet({ cell, onClose }: { cell: DayCell; onClose: () => void
                 <div className="space-y-1 text-xs text-slate-500">
                   {revisions.map((r) => (
                     <div key={r.id}>
-                      {r.at.slice(0, 16).replace('T', ' ')} · {t('day.revised')}
+                      {appDateTimeString(new Date(r.at))} · {t('day.revised')}
                       {r.reason ? ` — ${r.reason}` : ''}
                     </div>
                   ))}

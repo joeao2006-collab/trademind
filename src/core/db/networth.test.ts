@@ -93,4 +93,16 @@ describe('saveNetWorth guardrails', () => {
     const row = await db.netWorthEntries.get(['cn', '2026-12-14'])
     expect(row?.backfilled).toBe(false)
   })
+
+  it('treats a date as today by the app UTC+8 clock, not the device zone', async () => {
+    // 16:30 UTC on the 13th is 00:30 on the 14th in UTC+8. The 14th is "today"
+    // for the app, so it must not be backfilled.
+    const atUtcEvening = new Date('2026-12-13T16:30:00Z')
+    await saveNetWorth('2026-12-14', {
+      perAccount: [{ accountId: 'cn', value: 100000 }],
+      now: atUtcEvening,
+    })
+    const row = await db.netWorthEntries.get(['cn', '2026-12-14'])
+    expect(row?.backfilled).toBe(false)
+  })
 })

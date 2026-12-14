@@ -1,4 +1,5 @@
 import { db } from './db'
+import { localDateString } from '../domain/dates'
 import type { CashFlowRow } from './schema'
 
 export type CashFlowKind = 'deposit' | 'withdrawal' | 'transfer-out' | 'transfer-in'
@@ -34,7 +35,8 @@ export async function saveCashFlow(
 ): Promise<SaveCashFlowResult> {
   if (input.amount === 0) return { ok: false, error: 'zero' }
   if (!input.accountId) return { ok: false, error: 'empty' }
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  // "Today" is the app's fixed UTC+8 date, not the device's.
+  const today = localDateString(now)
   if (input.date > today) return { ok: false, error: 'future-date' }
 
   const id = newId()
@@ -70,7 +72,8 @@ export async function saveTransfer(
   if (!input.fromAccountId || !input.toAccountId || input.fromAccountId === input.toAccountId) {
     return { ok: false, error: 'empty' }
   }
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  // "Today" is the app's fixed UTC+8 date, not the device's.
+  const today = localDateString(now)
   if (input.date > today) return { ok: false, error: 'future-date' }
 
   const groupId = newId()

@@ -5,6 +5,36 @@
 
 ---
 
+## 2026-12-14 · 全 app 日曆固定 UTC+8
+
+### 1. 剛完成了什麼
+- **決策**：app 只有一個日曆 = **UTC+8（Asia/Shanghai）**，不再用裝置時區。「今天」、日期選擇器、週起始、分析範圍、修訂/匯出時間顯示全部固定 UTC+8。
+- **核心**：`dates.ts` 新增 `APP_ZONE`、`zonedDateString`、`zonedDateTimeString`、`appYear`、`appMonth`、`appDateTimeString`；`localDateString` 改為 UTC+8。
+- **日曆算術改純 UTC**：`calendar.ts` 的 `toDateString` / `datesOfYear` / `addDays` / `daysBetween` / `daysInMonth` / `monthDates` / `firstWeekdayOfMonth` 改用 `getUTC*`，與主機時區無關。
+- **持久層**：`saveNetWorth`、`saveCashFlow`、`saveTransfer` 的「today」改用 `localDateString`（UTC+8）。
+- **UI**：Heatmap/AnalyticsPage 的當前年/月改用 `appYear`/`appMonth`；DaySheet 修訂時間、BackupPanel 匯出時間改用 UTC+8 格式化。
+- **市場交易時段不變**：仍依 `Asia/Shanghai` / `America/New_York`。
+- **測試**：改用絕對時刻（`…Z` 或 `zonedWallTimeToInstant`）；新增 UTC+8 邊界測試。**405 tests 全過**（host UTC+8 與 `TZ=UTC` 兩種環境）。
+
+> 注意：Windows 上 Node 只認 `TZ=UTC`，其他時區字串會被忽略，所以驗證以 host + UTC 兩種為準。
+
+### 2. 核心類名與函式名（速查）
+- 時間：`APP_ZONE`, `localDateString`, `zonedDateString`, `zonedDateTimeString`, `appDateTimeString`, `appYear`, `appMonth`
+- 日曆（純 UTC）：`toDateString`, `datesOfYear`, `addDays`, `daysBetween`, `daysInMonth`, `monthDates`, `firstWeekdayOfMonth`
+- 交易日：`resolveTargetSession`, `isSessionClosed`, `computePromptness`, `zonedWallTimeToInstant`
+- 顏色/問卷：`deriveDayState`, `applyOverride`, `isUnexplained`, `deriveQuestionnaireOutcome`, `constraintsForState`
+- 報酬/歸因：`computeTWR`, `twrSeries`, `splitPrincipalAndGains`, `bucketFlowsToCalendar`, `aggregateAttribution`, `denseSeries`, `MIN_SAMPLE_N=30`
+- 持久層：`TradeMindDB`, `db`, `saveMarketDay`, `overrideColor`, `saveNetWorth`, `saveCashFlow`, `saveTransfer`, `exportDatabase`, `importDatabase`
+
+### 3. 接下來準備做哪一步
+- 等 CI 綠燈；repo Settings → Pages 把 Source 設為 **GitHub Actions**。
+- 發布後優先項（見 `docs/ROADMAP.md` Backlog）：事件級結果主指標、跨市合併主結論、持倉圓餅圖、週匯率、pause UI。
+
+### 驗證狀態
+`405 tests passed (host UTC+8 + TZ=UTC) · tsc OK · eslint OK · build OK`
+
+---
+
 ## 2026-12-14 · 修復 CI 時區失敗
 
 ### 1. 剛完成了什麼
