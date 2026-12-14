@@ -103,6 +103,14 @@ export function effectiveSampleSize(n: number, h: number): number {
   return Math.max(1, Math.floor(n / Math.max(1, h)))
 }
 
+/**
+ * Cohorts that cut across color: a day can be overridden, unexplained, or
+ * revised regardless of whether it ended green, yellow, or red. Reporting them
+ * separately keeps "the color was changed after the fact" from hiding inside a
+ * color bucket.
+ */
+export type Cohort = 'overridden' | 'unexplained' | 'revised'
+
 export interface AttributionInput {
   /** Dense trading-day calendar for one market. */
   tradingDates: string[]
@@ -110,6 +118,11 @@ export interface AttributionInput {
   benchmark: (number | null)[]
   /** Final color per trading date; null when the day has no color. */
   colors: (DayColor | null)[]
+  /**
+   * Optional per-date cohort membership, aligned to `tradingDates`. A missing
+   * cohort or a shorter array simply contributes nothing.
+   */
+  cohorts?: Partial<Record<Cohort, boolean[]>>
   horizon: Horizon
   minSampleN?: number
 }
@@ -117,6 +130,8 @@ export interface AttributionInput {
 export interface AttributionResult {
   horizon: Horizon
   buckets: Partial<Record<DayColor, BucketStats>>
+  /** Same sample guard, applied to each cross-color cohort. */
+  cohorts: Partial<Record<Cohort, BucketStats>>
   /** Days with a color but not enough future data / missing prices. */
   skipped: number
   minSampleN: number
@@ -143,6 +158,7 @@ function bucketStats(values: number[], h: number, minSampleN: number): BucketSta
 export function aggregateAttribution(input: AttributionInput): AttributionResult {
   const minSampleN = input.minSampleN ?? MIN_SAMPLE_N
   const byColor: Record<DayColor, number[]> = { green: [], yellow: [], red: [] }
+  const byCohort: Record<Cohort, number[]> = { overridden: [], unexplained: [], revised: [] }
   let skipped = 0
 
   for (let i = 0; i < input.tradingDates.length; i++) {
@@ -154,6 +170,9 @@ export function aggregateAttribution(input: AttributionInput): AttributionResult
       continue
     }
     byColor[color].push(excess)
+    for (const cohort of ['overridden', 'unexplained', 'revised'] as Cohort[]) {
+      if (input.cohorts?.[cohort]?.[i] === true) byCohort[cohort].push(excess)
+    }
   }
 
   const buckets: Partial<Record<DayColor, BucketStats>> = {}
@@ -163,7 +182,14 @@ export function aggregateAttribution(input: AttributionInput): AttributionResult
     buckets[color] = bucketStats(values, input.horizon, minSampleN)
   }
 
-  return { horizon: input.horizon, buckets, skipped, minSampleN }
+  const cohorts: Partial<Record<Cohort, BucketStats>> = {}
+  for (const cohort of ['overridden', 'unexplained', 'revised'] as Cohort[]) {
+    const values = byCohort[cohort]
+    if (values.length === 0) continue
+    cohorts[cohort] = bucketStats(values, input.horizon, minSampleN)
+  }
+
+  return { horizon: input.horizon, buckets, cohorts, skipped, minSampleN }
 }
 
 /** Align an account series and a benchmark series on common dates. */

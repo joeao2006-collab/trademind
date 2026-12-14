@@ -165,7 +165,7 @@ Two separate concepts — do not conflate them:
 
 **Revisions.** The first submission is preserved immutably as the analysis record (`firstSubmittedAt`). Later edits append revisions (old value, new value, timestamp, optional reason); analysis uses the **first** submission by default, and a `revised` cohort is reported separately. After a configurable freeze window, only a reflection note may be added.
 
-**Net worth:** backfillable up to 7 days. **Benchmark / holdings / FX:** weekly cadence.
+**Net worth:** backfillable up to **365 days** (`NET_WORTH_BACKFILL_DAYS`) — it is a real amount, not a judgement. **Benchmark / holdings / FX:** weekly cadence.
 
 ## 7. Severity, tags & reason codes
 

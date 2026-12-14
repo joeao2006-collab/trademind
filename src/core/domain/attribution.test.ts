@@ -169,6 +169,39 @@ describe('aggregateAttribution', () => {
     expect(r.buckets).toEqual({})
     expect(r.skipped).toBe(0)
   })
+
+  it('buckets cross-color cohorts with the same sample guard', () => {
+    const r = aggregateAttribution({
+      tradingDates: calendar,
+      account,
+      benchmark: bench,
+      colors,
+      cohorts: {
+        overridden: [true, false, false, false, false, false],
+        unexplained: [false, false, true, false, false, false],
+        revised: [false, false, false, false, false, false],
+      },
+      horizon: 1,
+    })
+    expect(r.cohorts.overridden?.n).toBe(1)
+    expect(r.cohorts.unexplained?.n).toBe(1)
+    expect(r.cohorts.revised).toBeUndefined()
+    // Below MIN_SAMPLE_N the cohort mean is suppressed too.
+    expect(r.cohorts.overridden?.suppressed).toBe(true)
+  })
+
+  it('a cohort only counts colored days that are measurable', () => {
+    // d5/d6 have no color, so a cohort flag there must not count.
+    const r = aggregateAttribution({
+      tradingDates: calendar,
+      account,
+      benchmark: bench,
+      colors,
+      cohorts: { overridden: [false, false, false, false, true, true] },
+      horizon: 1,
+    })
+    expect(r.cohorts.overridden).toBeUndefined()
+  })
 })
 
 describe('alignSeries', () => {

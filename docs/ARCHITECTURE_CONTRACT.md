@@ -129,11 +129,22 @@ type ColorBuckets = Partial<Record<DayColor, BucketStats>>
 | --- | --- |
 | `HORIZONS` | `[1, 5, 20] as const` |
 | `MIN_SAMPLE_N` | `30` |
+| `Cohort` | `'overridden' \| 'unexplained' \| 'revised'` |
 | `forwardReturn` | `(values, index, h) => number \| null` |
 | `denseSeries` | `(tradingDates, points) => (number \| null)[]` |
 | `forwardExcessOnCalendar` | `(account, benchmark, index, h) => number \| null` |
 | `effectiveSampleSize` | `(n, h) => number` |
 | `aggregateAttribution` | `(input: AttributionInput) => AttributionResult` |
+
+`AttributionResult = { horizon, buckets, cohorts, skipped, minSampleN }`；`cohorts` 為跨顏色的分組，套用相同的 `MIN_SAMPLE_N` 抑制。
+
+### trialMetrics.ts — M2.75 試驗指標
+| 函式 | 簽名 |
+| --- | --- |
+| `medianOf` | `(values: number[]) => number \| null` |
+| `computeTrialMetrics` | `(input: TrialInput) => TrialMetrics` |
+
+`TrialMetrics = { tradingDays, recorded, completionRate, medianSubmitMs, backfilled, unexplained, missing, backfilledRate, unexplainedRate, missingRate }`；全部即時推導，不落庫。
 
 ### streaks.ts — 連勝
 | 函式 | 簽名 |

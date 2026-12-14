@@ -113,4 +113,34 @@ describe('buildMarketAnalytics', () => {
     })
     expect(a.colors).toEqual([null, null, null])
   })
+
+  it('projects cross-color cohorts onto the calendar', () => {
+    const a = buildMarketAnalytics({
+      market: 'CN',
+      accountId: 'cn',
+      days,
+      netWorth: [nw('2026-03-06', 100)],
+      benchmark: [],
+      marketDays: [
+        { ...md('2026-03-06', 'green'), overridden: true },
+        { ...md('2026-03-09', 'red'), unexplained: true },
+        { ...md('2026-03-10', 'yellow'), revisionCount: 2 },
+      ],
+    })
+    expect(a.cohorts.overridden).toEqual([true, false, false])
+    expect(a.cohorts.unexplained).toEqual([false, true, false])
+    expect(a.cohorts.revised).toEqual([false, false, true])
+  })
+
+  it('a cohort never flags a day without a color', () => {
+    const a = buildMarketAnalytics({
+      market: 'CN',
+      accountId: 'cn',
+      days,
+      netWorth: [],
+      benchmark: [],
+      marketDays: [{ ...md('2026-03-06', 'green'), overridden: true, finalColor: null }],
+    })
+    expect(a.cohorts.overridden).toEqual([false, false, false])
+  })
 })

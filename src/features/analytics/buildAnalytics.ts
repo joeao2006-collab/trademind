@@ -44,6 +44,12 @@ export interface MarketAnalytics {
   account: (number | null)[]
   benchmark: (number | null)[]
   colors: (DayColor | null)[]
+  /** Cross-color cohorts, aligned to `dates`. */
+  cohorts: {
+    overridden: boolean[]
+    unexplained: boolean[]
+    revised: boolean[]
+  }
   hasBenchmark: boolean
   /** True when at least one day has a color; without it there is nothing to bucket. */
   hasColors: boolean
@@ -64,10 +70,17 @@ export function buildMarketAnalytics(input: MarketAnalyticsInput): MarketAnalyti
     input.benchmark.map((b) => ({ date: b.date, value: b.close })),
   )
   // Defensive: only this market's records may color this market's series.
-  const colorByDate = new Map(
-    input.marketDays.filter((d) => d.market === input.market).map((d) => [d.date, d.finalColor]),
+  const recordByDate = new Map(
+    input.marketDays.filter((d) => d.market === input.market).map((d) => [d.date, d]),
   )
-  const colors = input.days.map((d) => colorByDate.get(d) ?? null)
+  const colors = input.days.map((d) => recordByDate.get(d)?.finalColor ?? null)
+
+  // Cohorts are only meaningful on a colored day.
+  const cohortOf = (predicate: (r: MarketDayRow) => boolean) =>
+    input.days.map((d) => {
+      const row = recordByDate.get(d)
+      return row !== undefined && row.finalColor !== null && predicate(row)
+    })
 
   return {
     market: input.market,
@@ -75,6 +88,11 @@ export function buildMarketAnalytics(input: MarketAnalyticsInput): MarketAnalyti
     account,
     benchmark,
     colors,
+    cohorts: {
+      overridden: cohortOf((r) => r.overridden),
+      unexplained: cohortOf((r) => r.unexplained),
+      revised: cohortOf((r) => r.revisionCount > 0),
+    },
     hasBenchmark: benchmark.some((v) => v !== null),
     hasColors: colors.some((c) => c !== null),
   }

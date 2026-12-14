@@ -146,7 +146,7 @@ export async function persistAnswers(
   date: string,
   answers: QuestionnaireAnswers,
   rules: Parameters<typeof rulesForMarket>[0],
-  opts: { backfilled: boolean; now: Date },
+  opts: { backfilled: boolean; now: Date; submitDurationMs?: number | null },
 ): Promise<void> {
   const outcome = deriveQuestionnaireOutcome(answers, rules, market)
   if (!outcome) return
@@ -166,6 +166,7 @@ export async function persistAnswers(
     finalColor: outcome.color,
     backfilled: opts.backfilled,
     frozen: false,
+    submitDurationMs: opts.submitDurationMs ?? null,
     events,
   })
 }

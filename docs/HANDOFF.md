@@ -5,6 +5,31 @@
 
 ---
 
+## 2026-12-15 · P1：試驗指標 + 歸因分組
+
+### 1. 剛完成了什麼
+- **`submitDurationMs` 寫入**：問卷掛載到按儲存的時間差，只在**首次提交**記錄；之後的修訂不會覆蓋（`saveMarketDay` 優先保留既有值）。
+- **試驗指標面板**：新增 `core/domain/trialMetrics.ts`（`computeTrialMetrics`、`medianOf`），分析頁顯示所選市場/區間的**記錄完成率、提交中位時長、補填/不願說明/未記錄佔比**。全部即時推導，不落庫。
+- **歸因分組**：`Cohort = 'overridden' | 'unexplained' | 'revised'`；`aggregateAttribution` 以相同 `MIN_SAMPLE_N` 抑制分組均值，`buildMarketAnalytics` 將分組投影到日曆，分析頁獨立成表。
+- 修正文檔不一致：淨值補填是 **365 天**，非 7 天。
+
+### 2. 核心類名與函式名（速查）
+- 新增：`computeTrialMetrics`, `medianOf`, `TrialMetrics`, `Cohort`, `AttributionResult.cohorts`
+- 歸因：`aggregateAttribution`, `denseSeries`, `forwardExcessOnCalendar`, `MIN_SAMPLE_N=30`
+- 問卷/持久：`persistAnswers`, `saveMarketDay`（`submitDurationMs` 首提交優先）
+- 分析：`buildMarketAnalytics`（回傳 `cohorts`）, `AnalyticsPage`（`TrialPanel`）
+- 時間：`APP_ZONE`, `localDateString`, `appYear`, `appMonth`
+
+### 3. 接下來準備做哪一步
+- **開始 7 天真實使用（M2.75）**：每天記錄兩個市場，週末補淨值/基準。之後看分析頁的試驗指標面板決定方向。
+- 剩餘功能缺口：直接紅/黃逃生艙 UI、pause UI、規則編輯器、語言切換、持倉圓餅圖、週匯率、反思筆記/事件 tags。
+- 歸因剩餘項：跨市合併主結論 + 分市場 drill-down、事件級結果主指標。
+
+### 驗證狀態
+`421 tests passed (host UTC+8 + TZ=UTC) · tsc OK · eslint OK · build OK`
+
+---
+
 ## 2026-12-15 · 網站上線（GitHub Pages）
 
 ### 1. 剛完成了什麼

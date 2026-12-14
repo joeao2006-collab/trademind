@@ -14,6 +14,28 @@ Template:
 
 ---
 
+## 2026-12-15 — P1: trial instrumentation, trial panel, attribution cohorts
+
+**Done:**
+- **`submitDurationMs`** is now written on the first submission, measured from
+  the questionnaire mounting to Save. A later edit never overwrites it (the
+  first submission is the ritual's real cost). `persistAnswers` passes it
+  through; `saveMarketDay` prefers the existing value.
+- **Trial metrics panel** (`core/domain/trialMetrics.ts`, `computeTrialMetrics`)
+  on the analytics page: recording completion, median submit time, and the
+  backfilled / unexplained / missing share for the selected market and range.
+  Pure and derived; nothing stored.
+- **Attribution cohorts** (`Cohort = 'overridden' | 'unexplained' | 'revised'`):
+  `aggregateAttribution` now buckets cross-color cohorts with the same
+  `MIN_SAMPLE_N` guard, and `buildMarketAnalytics` projects them onto the
+  calendar. The analytics page renders them as a separate table.
+- Fixed a doc inconsistency: net worth backfill is 365 days, not 7.
+
+**Tests:** 421 (was 406). Verified under the host zone (UTC+8) and `TZ=UTC`.
+
+**Next:** real-use trial (M2.75); then decide between friction work and the
+pooled-across-markets headline.
+
 ## 2026-12-13 (i) — M3 implemented: curves, attribution, weekly review
 
 **Done (M3a/b/c in one pass):**

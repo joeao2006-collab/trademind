@@ -53,7 +53,7 @@ First public release. A local-first, per-market trading-discipline journal.
 - Traditional Chinese and English UI with a key-parity test.
 
 ### Notes
-- 406 tests pass; typecheck, lint, build and PWA generation verified.
+- 421 tests pass; typecheck, lint, build and PWA generation verified.
 - The app calendar and every displayed date/time are fixed to UTC+8
   (`Asia/Shanghai`), independent of the device time zone; market sessions keep
   their own zones.
@@ -62,6 +62,16 @@ First public release. A local-first, per-market trading-discipline journal.
 - Design documentation and decision records live in `docs/`.
 
 ## [Unreleased]
+
+### Added
+- **Submit-duration instrumentation**: the first submission of each market-day
+  records how long the questionnaire took; an edit never overwrites it.
+- **Trial metrics panel** on the analytics page: recording completion, median
+  submit time, and the backfilled / unexplained / missing share for the selected
+  market and range (`computeTrialMetrics`).
+- **Attribution cohorts**: overridden, unexplained and revised days are now
+  reported as their own rows, using the same minimum-sample guard as the color
+  buckets.
 
 ### Planned
 - Principal vs. gains split (deposits are new principal, not growth).

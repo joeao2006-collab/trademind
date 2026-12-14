@@ -58,6 +58,9 @@ Milestones are gates, not dates. Each milestone ends with a usable artifact and 
 ## M2.75 — Trial gate (2–4 weeks of real use)
 Not code — a checkpoint. Collect: recording completion rate per market, median submit duration, and the share of `unexplained` / `backfilled` / `missing`. These numbers decide whether M3 starts with analytics or with friction work.
 
+- [x] `submitDurationMs` written on first submission (never overwritten by an edit)
+- [x] Trial metrics panel on the analytics page (`computeTrialMetrics`)
+
 ## M3a — Data input completeness — ✅ done 2026-12-13
 - [x] Weekly review page (backfill net worth, benchmark, holdings)
 - [x] Benchmark entry via CSV paste (near-daily, required for h=1)
@@ -77,7 +80,8 @@ Not code — a checkpoint. Collect: recording completion rate per market, median
 - [x] Per-market yellow/red vs forward 1/5/20-day excess return
 - [x] n per bucket, n-effective, mean suppressed when n < 30
 - [x] Association-only language, skipped-day count
-- [ ] Override / unexplained / revised cohorts as separate rows
+- [x] Override / unexplained / revised cohorts as separate rows
+- [x] Trial metrics panel (completion, median submit time, backfilled/unexplained/missing share)
 - [ ] Pooled-across-markets headline + per-market drill-down
 - [ ] Event-level outcomes as the primary signal
 

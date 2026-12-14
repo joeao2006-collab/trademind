@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { MarketId } from '../../core/calendar/markets'
 import type { Rule } from '../../core/domain/types'
@@ -47,6 +47,10 @@ export function MarketQuestionnaire({
   const [showConstraintList, setShowConstraintList] = useState(false)
   const [saving, setSaving] = useState(false)
 
+  // Measured from mount to submit, so the real daily friction is a number.
+  // First submission only: a later edit is not the daily ritual.
+  const startedAt = useRef(Date.now())
+
   const patch = (p: Partial<QuestionnaireAnswers>) => setAnswers((a) => ({ ...a, ...p }))
   const constraints = constraintsForState(rules, answers.state)
   const outcome = deriveQuestionnaireOutcome(answers, rules, market)
@@ -54,7 +58,11 @@ export function MarketQuestionnaire({
   const save = async () => {
     setSaving(true)
     try {
-      await persistAnswers(market, date, answers, rules, { backfilled, now })
+      await persistAnswers(market, date, answers, rules, {
+        backfilled,
+        now,
+        submitDurationMs: Date.now() - startedAt.current,
+      })
       onComplete()
     } finally {
       setSaving(false)

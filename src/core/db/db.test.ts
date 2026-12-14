@@ -187,6 +187,28 @@ describe('per-market isolation', () => {
     expect(us).toHaveLength(1)
   })
 
+  it('records the first submission duration and never overwrites it on edit', async () => {
+    const { saveMarketDay } = await import('./days')
+    const { db: singleton } = await import('./db')
+    await saveMarketDay({
+      market: 'CN', date: '2026-03-12', answered: true, state: 'flat',
+      autoColor: 'green', finalColor: 'green', backfilled: false, frozen: false,
+      submitDurationMs: 42_000, events: [],
+    })
+    const first = await singleton.marketDays.get(['CN', '2026-03-12'])
+    expect(first?.submitDurationMs).toBe(42_000)
+
+    // A later edit passes a different duration; the first submission's must win.
+    await saveMarketDay({
+      market: 'CN', date: '2026-03-12', answered: true, state: 'holding',
+      autoColor: 'red', finalColor: 'red', backfilled: false, frozen: false,
+      submitDurationMs: 5_000, events: [{ kind: 'red', reasonCode: 'constraint-violated' }],
+    })
+    const edited = await singleton.marketDays.get(['CN', '2026-03-12'])
+    expect(edited?.submitDurationMs).toBe(42_000)
+    expect(edited?.revisionCount).toBe(1)
+  })
+
   it('gives every event a unique id, even at the same index', async () => {
     const { saveMarketDay } = await import('./days')
     const { db: singleton } = await import('./db')

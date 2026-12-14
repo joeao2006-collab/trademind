@@ -12,15 +12,21 @@ import {
 } from 'recharts'
 import { db } from '../../core/db/db'
 import { appYear } from '../../core/domain/dates'
+import { computeTrialMetrics } from '../../core/domain/trialMetrics'
 import type { MarketId } from '../../core/calendar/markets'
-import { MIN_SAMPLE_N, aggregateAttribution, type Horizon } from '../../core/domain/attribution'
+import {
+  MIN_SAMPLE_N,
+  aggregateAttribution,
+  type Cohort,
+  type Horizon,
+} from '../../core/domain/attribution'
 import { carryForward, coverageRatio, periodReturns, type Granularity } from '../../core/domain/series'
 import {
   benchmarkTwrAligned,
   splitPrincipalAndGains,
   twrSeries,
 } from '../../core/domain/principal'
-import type { DayColor } from '../../core/domain/types'
+import type { BucketStats, DayColor } from '../../core/domain/types'
 import { analyticsRange, buildMarketAnalytics, tradingDays } from './buildAnalytics'
 
 const MARKETS: MarketId[] = ['CN', 'US']
@@ -64,8 +70,9 @@ export function AnalyticsPage({ now }: { now: Date }) {
       date.startsWith(`${year}-`) && (monthFilter === 'all' || date.slice(5, 7) === String(monthFilter).padStart(2, '0'))
     const keep = base.dates.map(inRange)
     const firstKept = keep.indexOf(true)
+    const emptyCohorts = { overridden: [], unexplained: [], revised: [] }
     if (firstKept === -1) {
-      return { ...base, dates: [], account: [], benchmark: [], colors: [] }
+      return { ...base, dates: [], account: [], benchmark: [], colors: [], cohorts: emptyCohorts }
     }
     // Keep one prior point so the first visible day still has a base value.
     const start = Math.max(0, firstKept - 1)
@@ -76,6 +83,11 @@ export function AnalyticsPage({ now }: { now: Date }) {
       account: slice(base.account),
       benchmark: slice(base.benchmark),
       colors: slice(base.colors),
+      cohorts: {
+        overridden: slice(base.cohorts.overridden),
+        unexplained: slice(base.cohorts.unexplained),
+        revised: slice(base.cohorts.revised),
+      },
     }
   }, [netWorth, marketDays, benchmarkValues, primary, market, accountId, now, year, monthFilter])
 
@@ -132,7 +144,14 @@ export function AnalyticsPage({ now }: { now: Date }) {
     account: analytics.account,
     benchmark: analytics.benchmark,
     colors: analytics.colors,
+    cohorts: analytics.cohorts,
     horizon,
+  })
+
+  // Trial metrics over the same visible range, for this market.
+  const trial = computeTrialMetrics({
+    tradingDates: analytics.dates,
+    rows: (marketDays ?? []).filter((d) => d.market === market),
   })
 
   return (
@@ -276,39 +295,35 @@ export function AnalyticsPage({ now }: { now: Date }) {
               />
             </div>
 
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-slate-500">
-                  <th className="py-1 text-left font-normal">{t('analytics.bucket')}</th>
-                  <th className="py-1 text-right font-normal">{t('analytics.n')}</th>
-                  <th className="py-1 text-right font-normal">{t('analytics.nEff')}</th>
-                  <th className="py-1 text-right font-normal">{t('analytics.median')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(['green', 'yellow', 'red'] as DayColor[]).map((color) => {
-                  const b = attribution.buckets[color]
-                  return (
-                    <tr key={color} className="border-t border-slate-800">
-                      <td className="py-1">
-                        <span className={color === 'green' ? 'text-emerald-400' : color === 'yellow' ? 'text-yellow-400' : 'text-red-400'}>
-                          {t(`day.${color}`)}
-                        </span>
-                      </td>
-                      <td className="py-1 text-right text-slate-400">{b?.n ?? 0}</td>
-                      <td className="py-1 text-right text-slate-500">{b?.nEff ?? 0}</td>
-                      <td className="py-1 text-right text-slate-300">
-                        {b && b.median !== null
-                          ? `${(b.median * 100).toFixed(2)}%`
-                          : b
-                            ? '—'
-                            : '—'}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+            <AttributionTable
+              rows={(['green', 'yellow', 'red'] as DayColor[]).map((color) => ({
+                key: color,
+                label: t(`day.${color}`),
+                className:
+                  color === 'green' ? 'text-emerald-400' : color === 'yellow' ? 'text-yellow-400' : 'text-red-400',
+                stats: attribution.buckets[color],
+              }))}
+              nHeader={t('analytics.n')}
+              nEffHeader={t('analytics.nEff')}
+              medianHeader={t('analytics.median')}
+            />
+
+            {(['overridden', 'unexplained', 'revised'] as Cohort[]).some((c) => attribution.cohorts[c]) && (
+              <>
+                <h4 className="mt-4 mb-1 text-xs font-medium text-slate-400">{t('analytics.cohorts')}</h4>
+                <AttributionTable
+                  rows={(['overridden', 'unexplained', 'revised'] as Cohort[]).map((cohort) => ({
+                    key: cohort,
+                    label: t(`analytics.cohort.${cohort}`),
+                    className: 'text-slate-300',
+                    stats: attribution.cohorts[cohort],
+                  }))}
+                  nHeader={t('analytics.n')}
+                  nEffHeader={t('analytics.nEff')}
+                  medianHeader={t('analytics.median')}
+                />
+              </>
+            )}
 
             <p className="mt-2 text-[11px] text-slate-500">
               {t('analytics.suppressed', { min: attribution.minSampleN })}
@@ -318,7 +333,93 @@ export function AnalyticsPage({ now }: { now: Date }) {
           </>
         )}
       </section>
+
+      <TrialPanel trial={trial} />
     </div>
+  )
+}
+
+function TrialPanel({ trial }: { trial: ReturnType<typeof computeTrialMetrics> }) {
+  const { t } = useTranslation()
+  if (trial.tradingDays === 0) return null
+
+  const pct = (v: number | null) => (v === null ? '—' : `${Math.round(v * 100)}%`)
+  const seconds = (ms: number | null) => (ms === null ? '—' : `${(ms / 1000).toFixed(1)}`)
+
+  return (
+    <section>
+      <h3 className="mb-1 text-sm font-medium text-slate-300">{t('analytics.trial.title')}</h3>
+      <p className="mb-2 text-[11px] text-slate-500">{t('analytics.trial.hint')}</p>
+      <table className="w-full text-xs">
+        <tbody>
+          <TrialRow
+            label={t('analytics.trial.completion')}
+            value={pct(trial.completionRate)}
+            note={t('analytics.trial.recordedOf', { recorded: trial.recorded, total: trial.tradingDays })}
+          />
+          <TrialRow
+            label={t('analytics.trial.medianSubmit')}
+            value={
+              trial.medianSubmitMs === null
+                ? '—'
+                : t('analytics.trial.seconds', { n: seconds(trial.medianSubmitMs) })
+            }
+          />
+          <TrialRow label={t('analytics.trial.backfilled')} value={pct(trial.backfilledRate)} />
+          <TrialRow label={t('analytics.trial.unexplained')} value={pct(trial.unexplainedRate)} />
+          <TrialRow label={t('analytics.trial.missing')} value={pct(trial.missingRate)} />
+        </tbody>
+      </table>
+    </section>
+  )
+}
+
+function TrialRow({ label, value, note }: { label: string; value: string; note?: string }) {
+  return (
+    <tr className="border-t border-slate-800">
+      <td className="py-1 text-slate-400">
+        {label}
+        {note && <span className="ml-2 text-[10px] text-slate-600">{note}</span>}
+      </td>
+      <td className="py-1 text-right text-slate-300">{value}</td>
+    </tr>
+  )
+}
+
+function AttributionTable({
+  rows,
+  nHeader,
+  nEffHeader,
+  medianHeader,
+}: {
+  rows: { key: string; label: string; className: string; stats: BucketStats | undefined }[]
+  nHeader: string
+  nEffHeader: string
+  medianHeader: string
+}) {
+  return (
+    <table className="w-full text-xs">
+      <thead>
+        <tr className="text-slate-500">
+          <th className="py-1 text-left font-normal">{''}</th>
+          <th className="py-1 text-right font-normal">{nHeader}</th>
+          <th className="py-1 text-right font-normal">{nEffHeader}</th>
+          <th className="py-1 text-right font-normal">{medianHeader}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.key} className="border-t border-slate-800">
+            <td className={`py-1 ${row.className}`}>{row.label}</td>
+            <td className="py-1 text-right text-slate-400">{row.stats?.n ?? 0}</td>
+            <td className="py-1 text-right text-slate-500">{row.stats?.nEff ?? 0}</td>
+            <td className="py-1 text-right text-slate-300">
+              {row.stats && row.stats.median !== null ? `${(row.stats.median * 100).toFixed(2)}%` : '—'}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }
 

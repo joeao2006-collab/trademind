@@ -80,7 +80,9 @@ export async function saveMarketDay(input: SaveMarketDayInput): Promise<void> {
       frozenAt: input.frozen ? existing?.frozenAt ?? at : null,
       note: input.note ?? null,
       reflection: existing?.reflection ?? null,
-      submitDurationMs: input.submitDurationMs ?? existing?.submitDurationMs ?? null,
+      // First-submission duration is the ritual's real cost; a later edit must
+      // not overwrite it.
+      submitDurationMs: existing?.submitDurationMs ?? input.submitDurationMs ?? null,
       updatedAt: at,
     }
 
