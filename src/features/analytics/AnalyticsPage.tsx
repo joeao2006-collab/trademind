@@ -148,9 +148,13 @@ export function AnalyticsPage({ now }: { now: Date }) {
     horizon,
   })
 
-  // Trial metrics over the same visible range, for this market.
+  // Trial metrics over the selected range, for this market. `analytics.dates`
+  // carries one extra pre-range day for chart continuity, so filter it out
+  // before counting trading days.
   const trial = computeTrialMetrics({
-    tradingDates: analytics.dates,
+    tradingDates: analytics.dates.filter(
+      (d) => d.startsWith(`${year}-`) && (monthFilter === 'all' || d.slice(5, 7) === String(monthFilter).padStart(2, '0')),
+    ),
     rows: (marketDays ?? []).filter((d) => d.market === market),
   })
 
