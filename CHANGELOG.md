@@ -53,7 +53,7 @@ First public release. A local-first, per-market trading-discipline journal.
 - Traditional Chinese and English UI with a key-parity test.
 
 ### Notes
-- 397 tests pass; typecheck, lint, build and PWA generation verified.
+- 400 tests pass; typecheck, lint, build and PWA generation verified.
 - Schema v2 with a v1→v2 migration; ambiguous v1 rows are flagged and excluded
   from per-market attribution rather than duplicated across markets.
 - Design documentation and decision records live in `docs/`.

@@ -5,6 +5,38 @@
 
 ---
 
+## 2026-12-14 · 修復 CI 時區失敗
+
+### 1. 剛完成了什麼
+- **CI 首跑失敗**：ubuntu runner 是 UTC，本機是 UTC+8。3 個 UI 測試用 `new Date(2026,2,10,12,0)`（本地時間）建構 `NOW`，在 UTC 上對應到不同的北京/紐約時刻，導致「可改顏色」「pending」斷言失敗。**App 本身無 bug**（固定 IANA 市場時區）。
+- **修正**：測試改用 `zonedWallTimeToInstant('Asia/Shanghai', …)` 建構絕對時刻；4 個測試檔（DaySheet / heatmap / AnalyticsPage / smoke）。
+- **順帶修一個真 bug**：`analyticsRange` 用 `now.toISOString()`（UTC 日期）結束序列，與其他 UI 的本地日期不一致——UTC 以東的使用者在本地午夜後會少算今天。改用 `localDateString(now)`，並新增 3 個測試。
+- **驗證**：UTC / Asia-Shanghai / America-New_York / Pacific/Kiritimati（UTC+14）四個時區下 **400 tests 全過**；tsc / eslint / build 綠。
+
+### 2. 核心類名與函式名（速查）
+- 型別：`Market`, `DayColor`, `DayState`, `Rule`, `BucketStats`
+- 顏色：`deriveDayState`, `applyOverride`, `isUnexplained`
+- 問卷：`deriveQuestionnaireOutcome`, `constraintsForState`
+- 交易日：`resolveTargetSession`, `isSessionClosed`, `computePromptness`, `zonedWallTimeToInstant`
+- 報酬：`computeTWR`, `twrSeries`, `splitPrincipalAndGains`, `bucketFlowsToCalendar`
+- 歸因：`aggregateAttribution`, `denseSeries`, `effectiveSampleSize`, `MIN_SAMPLE_N=30`
+- 持久層：`TradeMindDB`, `db`, `saveMarketDay`, `overrideColor`, `saveNetWorth`, `saveCashFlow`, `saveTransfer`, `exportDatabase`, `importDatabase`
+- 元件：`TodayCard`, `MarketQuestionnaire`, `Heatmap`, `DaySheet`, `AnalyticsPage`, `WeeklyReview`, `CashFlowPanel`, `DateField`
+
+> 完整契約見 `docs/ARCHITECTURE_CONTRACT.md`。
+
+### 3. 接下來準備做哪一步
+- 等 CI / Pages 綠燈；到 repo Settings → Pages 把 Source 設為 **GitHub Actions**。
+- 發布後優先項（見 `docs/ROADMAP.md` Backlog）：
+  - 事件級結果作為歸因主指標
+  - 跨市合併主結論 + 分市場 drill-down
+  - 持倉圓餅圖、週匯率輸入、pause UI
+
+### 驗證狀態
+`400 tests passed (4 zones) · tsc OK · eslint OK · build OK`
+
+---
+
 ## 2026-12-14 · 已發布至 GitHub
 
 ### 1. 剛完成了什麼
@@ -46,7 +78,7 @@
   - 週末/假日的現金流被忽略 → 曲線顯示假獲利。已用 `bucketFlowsToCalendar` 修復。
   - v1→v2 遷移產生孤兒事件（無 market-day）→ 事件消失。已為孤兒建立最小 market-day。
 - **死代碼清理**：移除 `fx.ts`、`resolveTradingDate`、`lockStatus`、`getMarketDay`、`setReflection`、`freezeAfterHours`。
-- **全面邊界測試**：267 → 397 tests（DST、閏年、跨年、遷移、現金流、端到端煙霧）。
+- **全面邊界測試**：267 → 397 tests（DST、閏年、跨年、遷移、現金流、端到端煙霧）；後續增至 400。
 - **發布文件**：CHANGELOG v0.1.0、README 更新、外部審查歸檔至 `docs/reviews/`。
 
 ### 2. 核心類名與函式名（速查）
