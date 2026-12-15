@@ -53,7 +53,7 @@ First public release. A local-first, per-market trading-discipline journal.
 - Traditional Chinese and English UI with a key-parity test.
 
 ### Notes
-- 431 tests pass; typecheck, lint, build and PWA generation verified.
+- 432 tests pass; typecheck, lint, build and PWA generation verified.
 - The app calendar and every displayed date/time are fixed to UTC+8
   (`Asia/Shanghai`), independent of the device time zone; market sessions keep
   their own zones.

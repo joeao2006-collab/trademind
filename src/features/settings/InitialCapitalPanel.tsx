@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../core/db/db'
@@ -15,11 +15,15 @@ export function InitialCapitalPanel() {
   const accounts = useLiveQuery(() => db.accounts.filter((a) => a.active).toArray(), [])
   const [values, setValues] = useState<Record<string, string>>({})
   const [saved, setSaved] = useState(false)
+  // Seed the inputs from the database exactly once. Re-seeding on every live
+  // update would wipe whatever the user has typed if the query resolves after
+  // they start typing (a real race, not just a test artefact).
+  const seeded = useRef(false)
 
   useEffect(() => {
-    if (accounts) {
-      setValues(Object.fromEntries(accounts.map((a) => [a.id, String((a.initialCapital ?? 0) / 100)])))
-    }
+    if (!accounts || seeded.current) return
+    seeded.current = true
+    setValues(Object.fromEntries(accounts.map((a) => [a.id, String((a.initialCapital ?? 0) / 100)])))
   }, [accounts])
 
   if (!accounts) return null
