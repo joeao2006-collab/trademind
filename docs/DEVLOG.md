@@ -14,6 +14,31 @@ Template:
 
 ---
 
+## 2026-12-15 — Live end-to-end test of the deployed PWA
+
+**Method:** headless Chrome with a throwaway profile, driven over CDP. Recorded
+a CN day, entered net worth with real input events, visited every tab, reloaded,
+and read the React props feeding the chart. No console errors at any step.
+
+**Verified working:** questionnaire → save; per-market counts; 365-cell heatmap
+with the recorded cell colored; analytics curve/attribution/trial panel;
+weekly review; export; record survives reload; empty-store banner clears.
+
+**Bugs found and fixed:**
+- **Principal split lied.** With no `initialCapital` (seed default 0), the first
+  net-worth entry was reported as *entirely profit* (本金 0 / 收益 +100,000).
+  `splitPrincipalAndGains` now treats the first observation as the baseline
+  principal unless an explicit initial capital or a prior flow exists.
+- **Curve axis fabricated 400%.** When every TWR value was 0 (a single
+  net-worth point), Recharts auto-scaled to 0–400%. The Y domain is now padded
+  from the real range with a small minimum span.
+- **Currency shown twice**: account labels rendered "A 股帳戶（CNY） (CNY)".
+
+**Added:** a Starting capital panel in Settings, so the split is exact from day
+one instead of relying on the fallback.
+
+**Tests:** 431.
+
 ## 2026-12-15 — "my records disappeared": root cause and guards
 
 **Report:** the founder said previously entered records were gone.

@@ -5,6 +5,34 @@
 
 ---
 
+## 2026-12-15 · 線上版實測與修正
+
+### 1. 剛完成了什麼
+- **用無頭 Chrome（CDP）實測線上版**：記錄 CN 日、輸入淨值、走遍各分頁、重新載入、讀取圖表 React props。全程**零 console 錯誤**。
+- **驗證正常**：問卷→儲存、分市場計數、365 格熱力圖、分析頁曲線/歸因/試驗面板、週檢視、匯出、重載後資料保留、空儲存區提示消失。
+- **修了三個真 bug**：
+  1. **本金拆分說謊**：無 `initialCapital`（預設 0）時，第一筆淨值全被算成收益。已改為以第一筆觀察值為基準本金。
+  2. **曲線軸虛構 400%**：全零 TWR 時 Recharts 自動縮放成 0–400%。已改為依真實範圍加 padding。
+  3. **幣別重複顯示**：帳戶標籤出現「A 股帳戶（CNY） (CNY)」。
+- **新增**：設定頁「初始本金」面板，讓本金/收益拆分從第一天就精確。
+
+### 2. 核心類名與函式名（速查）
+- 新增：`InitialCapitalPanel`, `getDatabaseStatus`, `DatabaseStatus`, `StoreStatus`
+- 本金：`splitPrincipalAndGains`（第一筆觀察值為基準）、`twrSeries`
+- 歸因：`aggregateAttribution`, `Cohort`, `MIN_SAMPLE_N=30`
+- 試驗：`computeTrialMetrics`, `medianOf`
+- 時間：`APP_ZONE`, `localDateString`, `appYear`, `appMonth`
+- 遷移：`migrateV1toV2`（不再丟資料）
+
+### 3. 接下來準備做哪一步
+- 到「設定」填初始本金（可選，但建議），再開始 7 天使用試驗。
+- 剩餘功能缺口：直接紅/黃逃生艙、pause UI、規則編輯器、語言切換、持倉圓餅圖、週匯率、反思筆記。
+
+### 驗證狀態
+`431 tests passed (host UTC+8 + TZ=UTC) · tsc OK · eslint OK · build OK · 線上版實測通過`
+
+---
+
 ## 2026-12-15 · 「記錄不見了」：根因與防護
 
 ### 1. 剛完成了什麼
