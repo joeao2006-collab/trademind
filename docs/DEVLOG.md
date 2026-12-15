@@ -334,3 +334,11 @@ pooled-across-markets headline.
 - Cloud sync.
 - FX / multi-currency.
 - Multi-portfolio.
+
+### Follow-up: a real race caught by CI
+
+The docs-only commit `4b60d73` failed CI on `InitialCapitalPanel` — the saved
+capital was 0. It was not flaky: the panel re-seeded its inputs from the
+accounts live query on every update, so a value typed before the query resolved
+was overwritten. On a slower CI runner this fired every time. Fixed with a
+one-shot seed guard and covered by a regression test. 432 tests.
