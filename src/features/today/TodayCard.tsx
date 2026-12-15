@@ -11,14 +11,24 @@ import {
   rulesForMarket,
   type QuestionnaireAnswers,
 } from '../../core/domain/questionnaire'
+import { getDatabaseStatus } from '../../core/db/persistence'
 import { useToday, type TodayMarket } from './useToday'
 import { MarketQuestionnaire } from './MarketQuestionnaire'
 import { NetWorthEntry } from '../ledger/NetWorthEntry'
 
-export function TodayCard({ now, onOpenCalendar }: { now: Date; onOpenCalendar: () => void }) {
+export function TodayCard({
+  now,
+  onOpenCalendar,
+  onOpenSettings,
+}: {
+  now: Date
+  onOpenCalendar: () => void
+  onOpenSettings: () => void
+}) {
   const { t } = useTranslation()
   const data = useToday(now)
   const rules = useLiveQuery(() => db.rules.toArray(), [])
+  const store = useLiveQuery(() => getDatabaseStatus(), [])
   const [editing, setEditing] = useState<MarketId | null>(null)
   const [moneyDate, setMoneyDate] = useState<string | null>(null)
 
@@ -34,6 +44,16 @@ export function TodayCard({ now, onOpenCalendar }: { now: Date; onOpenCalendar: 
           {t('today.openCalendar')}
         </button>
       </div>
+
+      {store && store.marketDays > 0 && store.neverExported && (
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          className="w-full rounded-lg border border-amber-900 bg-amber-950/30 px-3 py-2 text-left text-[11px] text-amber-300 hover:bg-amber-950/50"
+        >
+          {t('store.neverExported')}
+        </button>
+      )}
 
       {data.markets.map((m) => (
         <MarketRow

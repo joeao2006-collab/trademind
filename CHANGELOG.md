@@ -53,7 +53,7 @@ First public release. A local-first, per-market trading-discipline journal.
 - Traditional Chinese and English UI with a key-parity test.
 
 ### Notes
-- 421 tests pass; typecheck, lint, build and PWA generation verified.
+- 426 tests pass; typecheck, lint, build and PWA generation verified.
 - The app calendar and every displayed date/time are fixed to UTC+8
   (`Asia/Shanghai`), independent of the device time zone; market sessions keep
   their own zones.
@@ -64,6 +64,11 @@ First public release. A local-first, per-market trading-discipline journal.
 ## [Unreleased]
 
 ### Added
+- **Store status in the header**: shows the origin this tab reads and how many
+  records it holds. An empty store now explains that data is isolated per
+  browser and per origin, instead of looking like data loss.
+- **Export reminder on the Today card** when records exist but were never
+  exported.
 - **Submit-duration instrumentation**: the first submission of each market-day
   records how long the questionnaire took; an edit never overwrites it.
 - **Trial metrics panel** on the analytics page: recording completion, median
@@ -72,6 +77,12 @@ First public release. A local-first, per-market trading-discipline journal.
 - **Attribution cohorts**: overridden, unexplained and revised days are now
   reported as their own rows, using the same minimum-sample guard as the color
   buckets.
+
+### Fixed
+- **v1 → v2 migration no longer drops a day.** A legacy day with no
+  `marketsOpen` and no event market used to be skipped silently on upgrade;
+  it now falls back to US and is flagged ambiguous (excluded from per-market
+  attribution).
 
 ### Planned
 - Principal vs. gains split (deposits are new principal, not growth).

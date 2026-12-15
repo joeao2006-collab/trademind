@@ -5,6 +5,35 @@
 
 ---
 
+## 2026-12-15 · 「記錄不見了」：根因與防護
+
+### 1. 剛完成了什麼
+- **取證結論：資料沒有被刪。** 記錄存在 **VS Code 內建瀏覽器** 的 `http://localhost:5173` IndexedDB（`%APPDATA%\Code\Partitions\vscode-browser\IndexedDB\`），內含 v2 記錄（`firstSubmittedAt`、`answered`、`revisionCount`、CN/US 2026-12-11、revisions、events）。Chrome 與線上版的儲存區是空的。
+- **根因**：IndexedDB 按「瀏覽器 + origin」隔離，換地方打開就看不到。
+- **順帶發現真 bug**：`migrateV1toV2` 對「無 `marketsOpen` 且無 event market」的 v1 日執行 `continue`，升級時**靜默丟棄**該日。已修為回退 US 並標 `migrated-ambiguous`（仍排除於分市場歸因），加回歸測試。
+- **防護**：
+  - `getDatabaseStatus()` + 頁首 `StoreStatus`：顯示來源與記錄數；空儲存區明確說明「資料未遺失」。
+  - 「今天」卡片在「有記錄但從未匯出」時顯示匯出提醒。
+  - README 雙語寫明來源隔離與匯出是唯一跨來源搬移方式。
+
+### 2. 核心類名與函式名（速查）
+- 新增：`getDatabaseStatus`, `DatabaseStatus`, `StoreStatus`
+- 遷移：`migrateV1toV2`（不再 `continue` 丟資料）
+- 持久層：`saveMarketDay`, `saveNetWorth`, `saveCashFlow`, `exportDatabase`, `importDatabase`, `markExported`
+- 時間：`APP_ZONE`, `localDateString`, `appYear`, `appMonth`
+- 歸因：`aggregateAttribution`, `Cohort`, `MIN_SAMPLE_N=30`
+- 試驗：`computeTrialMetrics`, `medianOf`
+
+### 3. 接下來準備做哪一步
+- 回到 **VS Code 內建瀏覽器**（`localhost:5173`）即可看到原資料；或在該處匯出 JSON，再到其他來源匯入。
+- 繼續 7 天使用試驗（M2.75）。
+- 剩餘功能缺口：直接紅/黃逃生艙、pause UI、規則編輯器、語言切換、持倉圓餅圖、週匯率、反思筆記。
+
+### 驗證狀態
+`426 tests passed (host UTC+8 + TZ=UTC) · tsc OK · eslint OK · build OK`
+
+---
+
 ## 2026-12-15 · P1：試驗指標 + 歸因分組
 
 ### 1. 剛完成了什麼

@@ -9,6 +9,15 @@ export default {
     analytics: '分析',
     settings: '設定',
   },
+  store: {
+    label: '本機資料庫',
+    counts: '{{marketDays}} 筆市場日 · {{netWorth}} 筆淨值',
+    origin: '來源：{{origin}}',
+    emptyTitle: '這個儲存區目前是空的。',
+    emptyHint:
+      '資料按「瀏覽器 + 網址」各自獨立儲存。如果你之前用別的瀏覽器或網址記錄，請回到原本那個開啟；換了地方就會看到空白，資料並沒有被刪除。',
+    neverExported: '尚未匯出備份。建議現在到「設定」匯出一次，這是唯一能跨瀏覽器帶走資料的方式。',
+  },
   calendar: {
     viewMode: '檢視方式',
     yearView: '整年',

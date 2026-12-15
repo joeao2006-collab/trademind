@@ -10,10 +10,11 @@ import type { MarketDayRow } from './schema'
  * red day to both markets would re-create the cross-market contamination the
  * redesign exists to remove, now baked into the analysis record.
  *
- * Therefore every migrated row is marked `colorSource: 'migrated-ambiguous'`
- * and is excluded from per-market attribution. It still renders in the heatmap
- * with a distinct treatment so the user understands why the per-market record
- * starts later than the global one.
+ * Rows whose market is known (a single event market) are migrated normally;
+ * ambiguous rows are marked `colorSource: 'migrated-ambiguous'` and excluded
+ * from per-market attribution. **No day is ever dropped**: when the market
+ * cannot be determined at all, the row falls back to US and is flagged
+ * ambiguous. Losing a record on upgrade is never an acceptable trade-off.
  */
 
 interface LegacyDayRow {
@@ -80,11 +81,22 @@ export async function migrateV1toV2(tx: Transaction): Promise<void> {
     // Ambiguous if the color could have come from either market.
     const ambiguous = markets.size !== 1
 
-    // If exactly one market appears in the events, the color is unambiguous for
-    // that market. Otherwise we cannot know, so we keep the record once, under
-    // whichever markets had activity, flagged ambiguous.
-    const targets: Market[] = markets.size > 0 ? [...markets] : (day.marketsOpen ?? [])
-    if (targets.length === 0) continue
+    // Decide which market(s) this v1 row becomes. A v1 row never carried a
+    // per-market color, so we cannot always know — but we must NEVER silently
+    // drop a day (that is how a user's record disappears on upgrade).
+    //
+    //   1. events name exactly one market  → that market, unambiguous
+    //   2. events name several markets     → keep one row per market, ambiguous
+    //   3. no events, but marketsOpen set  → one row per open market, ambiguous
+    //   4. nothing at all                  → fall back to US, flagged ambiguous
+    //
+    // Case 4 used to `continue`, losing the day. Falling back to US keeps the
+    // record visible; it is marked ambiguous so it is still excluded from
+    // per-market attribution.
+    const eventMarkets: Market[] = [...markets]
+    const targets: Market[] =
+      eventMarkets.length > 0 ? eventMarkets : (day.marketsOpen?.length ? day.marketsOpen : ['US'])
+    const recordAmbiguous = ambiguous || eventMarkets.length === 0
 
     for (const market of targets) {
       marketDays.push({
@@ -107,7 +119,7 @@ export async function migrateV1toV2(tx: Transaction): Promise<void> {
         submitDurationMs: null,
         updatedAt: day.updatedAt ?? new Date().toISOString(),
         // @ts-expect-error extra field carried on migrated rows only
-        colorSource: ambiguous ? 'migrated-ambiguous' : 'migrated',
+        colorSource: recordAmbiguous ? 'migrated-ambiguous' : 'migrated',
       })
     }
 

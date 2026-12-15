@@ -215,7 +215,7 @@ holdingsSnapshots [accountId+weekStart]
 | `holdings.ts` | `weekStartOf`, `getHoldingsSnapshot`, `getLatestHoldings`, `saveHoldingsSnapshot`, `parseHoldings`, `totalWeight` |
 | `seed.ts` | `DEFAULT_PROFILE`, `DEFAULT_ACCOUNTS`, `DEFAULT_BENCHMARKS`, `DEFAULT_TAGS`, `RULE_TEMPLATES`, `seedDefaults` |
 | `exportImport.ts` | `exportDatabase`, `importDatabase`, `ExportDocument` |
-| `persistence.ts` | `requestPersistentStorage`, `getExportStatus`, `markExported` |
+| `persistence.ts` | `requestPersistentStorage`, `getExportStatus`, `markExported`, `getDatabaseStatus` |
 | `migrations.ts` | `migrateV1toV2` |
 | `schema.ts` | 所有 `*Row` 型別（`MarketDayRow`, `EventRow`, `NetWorthRow`, `CashFlowRow`, …） |
 
@@ -242,6 +242,7 @@ holdingsSnapshots [accountId+weekStart]
 | `review/GridEditor` | 格子式輸入（基準、持倉） |
 | `analytics/AnalyticsPage` | 曲線（TWR）+ 歸因 |
 | `settings/BackupPanel` | 匯出/匯入 |
+| `settings/StoreStatus` | 頁首顯示目前來源與記錄數（空儲存區警示） |
 | `components/DateField` | 帶日曆按鈕的日期輸入 |
 
 **依賴規則：** `features/* → core/*`。features 之間不得互相 import。
@@ -260,3 +261,4 @@ holdingsSnapshots [accountId+weekStart]
 8. **歸因只報關聯**：`n < MIN_SAMPLE_N` 不顯示均值；分市場計算。
 9. **現金流歸屬到下一個交易日**（週末入金不可忽略）。
 10. **推導資料不落庫**：交易日狀態、顏色、連勝、合併序列皆即時計算。
+11. **資料按來源隔離，且必須可見**：IndexedDB 依「瀏覽器 + origin」各自獨立。頁首必須顯示目前來源與記錄數；空儲存區必須明確說明資料未遺失。匯入/遷移**絕不靜默丟棄任何一筆記錄**（無法判定市場的 v1 記錄回退為 US 並標記 ambiguous）。

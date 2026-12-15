@@ -8,6 +8,7 @@ import { useDayCell } from '../features/calendar/useCalendar'
 import { TodayCard } from '../features/today/TodayCard'
 import { DaySheet } from '../features/day/DaySheet'
 import { BackupPanel } from '../features/settings/BackupPanel'
+import { StoreStatus } from '../features/settings/StoreStatus'
 import { AnalyticsPage } from '../features/analytics/AnalyticsPage'
 import { WeeklyReview } from '../features/review/WeeklyReview'
 
@@ -46,6 +47,8 @@ export default function App() {
         <p className="mt-1 text-sm text-slate-400">{t('app.tagline')}</p>
       </header>
 
+      {status === 'ready' && <StoreStatus />}
+
       {status === 'loading' && <p className="text-sm text-slate-400">…</p>}
 
       {status === 'error' && (
@@ -72,7 +75,13 @@ export default function App() {
             </TabButton>
           </nav>
 
-          {tab === 'today' && <TodayCard now={now} onOpenCalendar={() => setTab('calendar')} />}
+          {tab === 'today' && (
+            <TodayCard
+              now={now}
+              onOpenCalendar={() => setTab('calendar')}
+              onOpenSettings={() => setTab('settings')}
+            />
+          )}
           {tab === 'calendar' && <Heatmap now={now} onSelectDay={setSelected} />}
           {tab === 'review' && <WeeklyReview now={now} />}
           {tab === 'analytics' && <AnalyticsPage now={now} />}

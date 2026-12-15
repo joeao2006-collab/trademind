@@ -110,6 +110,55 @@ describe('v1 → v2 migration', () => {
     }
   })
 
+  it('never drops a v1 day that has no marketsOpen and no event market', async () => {
+    // Regression: the old migration did `continue` here, silently losing the
+    // day on upgrade. It must survive, flagged ambiguous and excluded from
+    // per-market attribution rather than vanish.
+    const name = `legacy-lost-${counter++}`
+    const v1 = new Dexie(name)
+    v1.version(1).stores({
+      profile: 'id',
+      days: 'date, status, finalColor, isTradingDay',
+      events: 'id, date, market, kind, *tags',
+      marketCalendar: '[date+market], date, isTradingDay',
+      appMeta: 'key',
+    })
+    await v1.open()
+    await v1.table('days').put({
+      date: '2026-03-12',
+      isTradingDay: true,
+      // No marketsOpen, and no events for this date.
+      status: 'recorded',
+      autoColor: 'yellow',
+      finalColor: 'yellow',
+      overridden: false,
+      overrideReason: null,
+      directColor: null,
+      unexplained: false,
+      lockedAt: null,
+      lateEntry: false,
+      backfilled: false,
+      note: 'kept',
+      reflection: null,
+      updatedAt: '2026-03-12T12:00:00.000Z',
+    })
+    v1.close()
+
+    const upgraded = new TradeMindDB(name)
+    await upgraded.open()
+    try {
+      const days = await upgraded.marketDays.toArray()
+      expect(days).toHaveLength(1)
+      expect(days[0].date).toBe('2026-03-12')
+      expect(days[0].finalColor).toBe('yellow')
+      expect(days[0].note).toBe('kept')
+      // Flagged so attribution still refuses to attribute it to a market.
+      expect((days[0] as unknown as { colorSource?: string }).colorSource).toBe('migrated-ambiguous')
+    } finally {
+      await upgraded.delete()
+    }
+  })
+
   it('migrates an empty v1 database without error', async () => {
     const name = `legacy-empty-${counter++}`
     const v1 = new Dexie(name)

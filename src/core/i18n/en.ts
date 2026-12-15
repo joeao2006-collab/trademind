@@ -9,6 +9,15 @@ export default {
     analytics: 'Analytics',
     settings: 'Settings',
   },
+  store: {
+    label: 'Local database',
+    counts: '{{marketDays}} market-days · {{netWorth}} net-worth rows',
+    origin: 'Origin: {{origin}}',
+    emptyTitle: 'This store is empty.',
+    emptyHint:
+      'Data is stored separately per browser and per origin. If you recorded earlier in a different browser or URL, go back to that one; a different place shows a blank app, but your data was not deleted.',
+    neverExported: 'No backup yet. Export once from Settings — it is the only way to move data between browsers.',
+  },
   calendar: {
     viewMode: 'View',
     yearView: 'Year',

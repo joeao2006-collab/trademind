@@ -14,6 +14,36 @@ Template:
 
 ---
 
+## 2026-12-15 — "my records disappeared": root cause and guards
+
+**Report:** the founder said previously entered records were gone.
+
+**Investigation (verified against the browser profile on disk):**
+- The records were **not deleted**. They live in the IndexedDB of the **VS Code
+  built-in browser** at `http://localhost:5173`
+  (`%APPDATA%\Code\Partitions\vscode-browser\IndexedDB\`), which holds v2 rows
+  (`firstSubmittedAt`, `answered`, `revisionCount`, CN/US 2026-12-11 days,
+  revisions, events). Chrome and the published site's store were empty.
+- Cause: **IndexedDB is isolated per browser and per origin**. Switching browser
+  or URL shows a blank journal; nothing was lost.
+
+**A real bug found while investigating:** `migrateV1toV2` did
+`if (targets.length === 0) continue` — a v1 day with no `marketsOpen` and no
+event market was **silently dropped** on upgrade. Fixed: such rows now fall back
+to US and are flagged `migrated-ambiguous` (still excluded from per-market
+attribution). Regression test added.
+
+**Guards added so this cannot be silent again:**
+- `getDatabaseStatus()` + `StoreStatus` in the header: shows the origin and
+  record counts; an empty store explains per-origin isolation instead of
+  looking like data loss.
+- Export reminder now also appears on the Today card when records exist but the
+  store has never been exported.
+- README (both languages) documents per-origin isolation and that export is the
+  only way to move data between stores.
+
+**Tests:** 426 (was 421).
+
 ## 2026-12-15 — P1: trial instrumentation, trial panel, attribution cohorts
 
 **Done:**
