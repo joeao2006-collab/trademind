@@ -20,6 +20,12 @@ export interface PrincipalPoint {
  *
  * Values are carried forward across gaps: a day with no net-worth record keeps
  * the previous value, so the principal line only steps on a flow date.
+ *
+ * Baseline rule: when no `initialCapital` has been recorded and no flow
+ * precedes the first net-worth observation, the first observed value **is** the
+ * baseline principal. Without this the app would report the user's entire
+ * starting balance as profit — the exact dishonesty this project exists to
+ * avoid.
  */
 export function splitPrincipalAndGains(
   dates: string[],
@@ -34,14 +40,22 @@ export function splitPrincipalAndGains(
 
   const out: PrincipalPoint[] = []
   let principal = initialCapital
+  let hasBasis = initialCapital > 0
   let lastNetWorth: number | null = null
 
   for (let i = 0; i < dates.length; i++) {
     const date = dates[i]
     principal += flowByDate.get(date) ?? 0
+    if (flowByDate.has(date)) hasBasis = true
     const nw = netWorth[i]
     if (nw !== null && Number.isFinite(nw)) lastNetWorth = nw
     if (lastNetWorth === null) continue
+    // No known starting capital and no flow yet: the first observation is the
+    // only honest baseline. Everything at or before it is principal.
+    if (!hasBasis) {
+      principal = lastNetWorth
+      hasBasis = true
+    }
     out.push({
       date,
       principal,

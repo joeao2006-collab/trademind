@@ -271,6 +271,9 @@ export default {
       'bad-version': '這個備份來自較新的版本，請先更新 App。',
       'missing-table': '備份缺少資料表，可能已損壞。',
     },
+    initialCapital: '初始本金',
+    initialCapitalHint: '每個帳戶開始追蹤時的本金（原幣）。設定後，「本金與收益」才能精確拆分；未設定時以第一筆淨值為本金。',
+    saved: '已儲存。',
   },
   onboarding: {
     welcome: '歡迎',

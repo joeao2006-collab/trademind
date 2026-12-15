@@ -51,6 +51,28 @@ describe('splitPrincipalAndGains', () => {
     const points = splitPrincipalAndGains(['d1'], [1300], [{ date: 'd1', amount: 100 }, { date: 'd1', amount: 200 }], 1000)
     expect(points[0].principal).toBe(1300)
   })
+
+  it('treats the first observation as baseline principal when none is set', () => {
+    // No initial capital and no flows: the starting balance is principal, not
+    // profit. Otherwise the app would report the entire balance as a gain.
+    const points = splitPrincipalAndGains(['d1', 'd2'], [100_000, 105_000], [], 0)
+    expect(points[0].principal).toBe(100_000)
+    expect(points[0].gains).toBe(0)
+    expect(points[1].gains).toBe(5_000)
+  })
+
+  it('still uses an explicit initial capital when one is set', () => {
+    const points = splitPrincipalAndGains(['d1'], [100_000], [], 80_000)
+    expect(points[0].principal).toBe(80_000)
+    expect(points[0].gains).toBe(20_000)
+  })
+
+  it('a flow before the first observation establishes basis', () => {
+    // Deposited 10k, first observation is 10.5k → 500 of gain, not 10.5k.
+    const points = splitPrincipalAndGains(['d1'], [10_500], [{ date: 'd1', amount: 10_000 }], 0)
+    expect(points[0].principal).toBe(10_000)
+    expect(points[0].gains).toBe(500)
+  })
 })
 
 describe('twrSeries', () => {

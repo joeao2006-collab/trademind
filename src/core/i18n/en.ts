@@ -271,6 +271,10 @@ export default {
       'bad-version': 'This backup is from a newer version — update the app first.',
       'missing-table': 'The backup is missing tables and may be corrupt.',
     },
+    initialCapital: 'Starting capital',
+    initialCapitalHint:
+      'Each account’s capital when you started tracking, in its own currency. Setting it makes the principal/gains split exact; without it the first balance is treated as principal.',
+    saved: 'Saved.',
   },
   onboarding: {
     welcome: 'Welcome',

@@ -139,6 +139,19 @@ export function AnalyticsPage({ now }: { now: Date }) {
   )
   const latestSplit = principalSplit[principalSplit.length - 1]
   const periods = periodReturns(analytics.dates, analytics.account, granularity)
+
+  // A fixed, sensible axis: pad the real range, and never collapse to an
+  // arbitrary 0–400% when every value is zero (or there is only one point).
+  const yDomain: [number, number] = (() => {
+    const vals = aligned.flatMap((p) => [p.twr, p.benchmark]).filter((v): v is number => v !== null && Number.isFinite(v))
+    if (vals.length === 0) return [-0.01, 0.01]
+    const min = Math.min(0, ...vals)
+    const max = Math.max(0, ...vals)
+    const span = max - min
+    if (span < 0.005) return [-0.005, 0.005]
+    const pad = span * 0.1
+    return [min - pad, max + pad]
+  })()
   const attribution = aggregateAttribution({
     tradingDates: analytics.dates,
     account: analytics.account,
@@ -217,6 +230,10 @@ export function AnalyticsPage({ now }: { now: Date }) {
               <YAxis
                 tick={{ fontSize: 10, fill: '#64748b' }}
                 tickFormatter={(v: number) => `${(v * 100).toFixed(0)}%`}
+                // All-zero data would otherwise auto-scale to a 0–400% axis,
+                // which reads as wild performance when nothing has moved yet.
+                domain={yDomain}
+                allowDecimals
               />
               <Tooltip
                 contentStyle={{ background: '#0f172a', border: '1px solid #1e293b', fontSize: 12 }}

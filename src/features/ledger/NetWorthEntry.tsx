@@ -34,9 +34,7 @@ export function NetWorthEntry({
       <p className="text-sm text-slate-300">{t('day.netWorthHint')}</p>
       {accounts.map((acc) => (
         <label key={acc.id} className="block">
-          <span className="text-xs text-slate-500">
-            {t(acc.name)} ({acc.currency})
-          </span>
+          <span className="text-xs text-slate-500">{t(acc.name)}</span>
           <input
             type="number"
             inputMode="decimal"

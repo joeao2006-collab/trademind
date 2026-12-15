@@ -9,6 +9,7 @@ import { TodayCard } from '../features/today/TodayCard'
 import { DaySheet } from '../features/day/DaySheet'
 import { BackupPanel } from '../features/settings/BackupPanel'
 import { StoreStatus } from '../features/settings/StoreStatus'
+import { InitialCapitalPanel } from '../features/settings/InitialCapitalPanel'
 import { AnalyticsPage } from '../features/analytics/AnalyticsPage'
 import { WeeklyReview } from '../features/review/WeeklyReview'
 
@@ -85,7 +86,12 @@ export default function App() {
           {tab === 'calendar' && <Heatmap now={now} onSelectDay={setSelected} />}
           {tab === 'review' && <WeeklyReview now={now} />}
           {tab === 'analytics' && <AnalyticsPage now={now} />}
-          {tab === 'settings' && <BackupPanel />}
+          {tab === 'settings' && (
+            <div className="space-y-4">
+              <InitialCapitalPanel />
+              <BackupPanel />
+            </div>
+          )}
         </>
       )}
 

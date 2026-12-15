@@ -53,7 +53,7 @@ function NetWorthBackfill({
   now,
   onNotice,
 }: {
-  accounts: { id: string; name: string; currency: string }[]
+  accounts: { id: string; name: string }[]
   now: Date
   onNotice: (s: string) => void
 }) {
@@ -92,9 +92,7 @@ function NetWorthBackfill({
 
       {accounts.map((acc) => (
         <label key={acc.id} className="block">
-          <span className="text-xs text-slate-500">
-            {t(acc.name)} ({acc.currency})
-          </span>
+          <span className="text-xs text-slate-500">{t(acc.name)}</span>
           <input
             type="number"
             inputMode="decimal"

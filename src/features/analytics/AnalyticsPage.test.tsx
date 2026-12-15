@@ -33,6 +33,18 @@ describe('AnalyticsPage', () => {
     expect(screen.getByText(/尚未匯入基準資料/)).toBeTruthy()
   })
 
+  it('reports no profit when a single balance was entered with no initial capital', async () => {
+    // Regression: the first observed balance used to be shown as pure gain.
+    await db.netWorthEntries.bulkPut([
+      { accountId: 'cn', date: '2026-03-06', value: 100_000_00, source: 'manual', backfilled: false, updatedAt: '' },
+    ])
+    render(<AnalyticsPage now={NOW} />)
+    await waitFor(() => expect(screen.getByText(/本金與收益/)).toBeTruthy())
+    // Principal equals the balance; gains are 0, not the whole balance.
+    expect(screen.queryByText(/\+100,000/)).toBeNull()
+    expect(screen.getByText(/本金\s*100,000/)).toBeTruthy()
+  })
+
   it('renders attribution with sample counts once a benchmark exists', async () => {
     await db.netWorthEntries.bulkPut([
       { accountId: 'cn', date: '2026-03-06', value: 100000, source: 'manual', backfilled: false, updatedAt: '' },
